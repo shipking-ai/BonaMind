@@ -55,13 +55,16 @@ const CLIENT_ENV: Readonly<Record<string, string | undefined>> = {
   // widget in the browser. The matching SECRET lives only in Supabase.
   VITE_TURNSTILE_SITE_KEY: import.meta.env.VITE_TURNSTILE_SITE_KEY,
 
+  // Build-time app version, injected by vite.config's define from
+  // package.json so every version display reads one source.
+  APP_VERSION: import.meta.env.APP_VERSION,
+
   // Deliberately absent, and must stay absent — these are provider
   // credentials that were never safe behind a VITE_ prefix. The client holds
   // no provider key at all; AI goes through /api/ai, which uses the
   // server-side GROQ_API_KEY.
   //
-  //   VITE_GROQ_API_KEY, VITE_GEMINI_API_KEY,
-  //   VITE_SCHOOLOGY_CONSUMER_KEY, VITE_SCHOOLOGY_CONSUMER_SECRET
+  //   VITE_GROQ_API_KEY, VITE_GEMINI_API_KEY
   //
   // A `import.meta.env.DEV ? ... : ''` guard was tried here first and did NOT
   // work — the literal still reached the bundle. Omission is the only
@@ -73,6 +76,9 @@ export function readClientEnv(name: string): string | undefined {
   return CLIENT_ENV[name];
 }
 
+/** The app version, injected at build time from package.json via vite define. */
+export const APP_VERSION: string = readClientEnv('APP_VERSION') ?? '';
+
 interface EnvVarConfig {
   name: string;
   required: boolean;
@@ -81,12 +87,27 @@ interface EnvVarConfig {
   validate?: (value: string) => boolean;
 }
 
+/**
+ * A deployed Supabase project is always https. Plain http is accepted only
+ * for a Supabase stack on this machine (`supabase start`), which is what the
+ * seeded e2e specs run against.
+ */
+export function isAllowedSupabaseUrl(value: string): boolean {
+  if (value.startsWith('https://')) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
+}
+
 const ENV_CONFIG: EnvVarConfig[] = [
   {
     name: 'VITE_SUPABASE_URL',
     required: true,
     description: 'Supabase project URL',
-    validate: (v) => v.startsWith('https://'),
+    validate: (v) => isAllowedSupabaseUrl(v),
   },
   {
     name: 'VITE_SUPABASE_ANON_KEY',

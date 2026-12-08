@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { sendEmail as sendEmailViaResend, sendCustomEmail } from './_lib/emails.js';
 import { isEntitled, readSubscriptionStatus, isEntitledWithRoleAccess } from './_lib/entitlement.js';
 import { isPushConfigured, readPushConfig, sendPushToUsers } from './_lib/push.js';
+import { HISTORY_FALLBACK_START, HISTORY_MIGRATION, MAX_REVIEW_ROWS, tuneFsrs6, type ReviewRow } from './_lib/fsrsTraining.js';
 import { decodeBase64Limited, imageText, isPdf, MAX_DOCUMENT_BYTES, MAX_IMAGE_BYTES, MAX_IMAGES, pdfText, VisionError } from './_lib/extract.js';
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
@@ -16,6 +17,40 @@ const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
 // so trusting it would let any user self-promote to admin. app_metadata can
 // only be written with the service-role key (i.e. by this API).
 const ADMIN_ROLES = new Set(['owner', 'ceo', 'admin']);
+
+// Grants follow a rank matrix: a staff account may only manage roles strictly
+// below its own and never mint a role at or above its own rank. The operator
+// account (ADMIN_EMAIL) outranks the table and stays untouchable through this
+// API, so a plain admin can never promote anyone (least of all themselves)
+// into ceo or owner.
+const ROLE_RANK: Record<string, number> = {
+  user: 0,
+  tester: 1,
+  employee: 2,
+  admin: 3,
+  ceo: 4,
+  owner: 5,
+};
+
+function actorRank(user: { email?: string | null; app_metadata?: Record<string, unknown> }): number {
+  if (ADMIN_EMAIL && user.email === ADMIN_EMAIL) return ROLE_RANK.owner + 1;
+  const role = user.app_metadata?.role;
+  return typeof role === 'string' ? (ROLE_RANK[role] ?? 0) : 0;
+}
+
+function roleChangeAllowed(
+  requestingUser: { email?: string | null; app_metadata?: Record<string, unknown> },
+  targetUser: { email?: string | null; app_metadata?: Record<string, unknown> },
+  newRole: string,
+): boolean {
+  // The operator account's own record is never modifiable via this API.
+  if (ADMIN_EMAIL && targetUser.email === ADMIN_EMAIL) return false;
+  const rank = actorRank(requestingUser);
+  const targetRole = typeof targetUser.app_metadata?.role === 'string'
+    ? (targetUser.app_metadata?.role as string)
+    : 'user';
+  return rank > (ROLE_RANK[targetRole] ?? 0) && rank > (ROLE_RANK[newRole] ?? 0);
+}
 
 function isAdminUser(user: { email?: string | null; app_metadata?: Record<string, unknown> } | null | undefined): boolean {
   if (!user) return false;
@@ -59,6 +94,8 @@ const RATE_LIMIT_BUCKETS: Record<string, 'default' | 'ai' | 'auth'> = {
   'fetch-url': 'ai',
   'fetch-youtube-transcript': 'ai',
   extract: 'ai',
+  // Fitting runs the native optimizer for up to a few seconds.
+  fsrs: 'ai',
   stripe: 'auth',
 };
 
@@ -382,6 +419,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleCron(req, res, action);
       case 'push':
         return await handlePush(req, res, action);
+      case 'fsrs':
+        return await handleFsrs(req, res, action);
       default:
         return json(res, 404, { error: 'Endpoint not found' });
     }
@@ -436,6 +475,10 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action?: str
 
       const { data: targetUser } = await supabase.auth.admin.getUserById(targetUserId);
       if (!targetUser?.user) return json(res, 404, { error: 'User not found' });
+      // Rank matrix: minting an admin is at-or-above a plain admin's rank.
+      if (!roleChangeAllowed(user, targetUser.user, makeAdmin ? 'admin' : 'user')) {
+        return json(res, 403, { error: 'Not allowed to change this role' });
+      }
 
       const oldRole = targetUser.user.app_metadata?.role || 'user';
       await supabase.auth.admin.updateUserById(targetUserId, {
@@ -501,6 +544,11 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
       const { data: userData } = await supabase.auth.admin.getUserById(targetUserId);
       if (!userData?.user) return json(res, 404, { error: 'User not found' });
       if (userData.user.email === ADMIN_EMAIL) return json(res, 403, { error: 'Cannot change owner' });
+      // Rank matrix (see roleChangeAllowed): an admin can only operate on
+      // accounts and roles strictly below their own rank.
+      if (!roleChangeAllowed(requestingUser, userData.user, role || 'user')) {
+        return json(res, 403, { error: 'Not allowed to change this role' });
+      }
 
       const oldRole = userData.user.app_metadata?.role || 'user';
       await supabase.auth.admin.updateUserById(targetUserId, {
@@ -568,6 +616,9 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
       const parsed = validateBody(res, CreateTestUserSchema, req.body);
       if (!parsed.ok) return;
       const { email, password, makeAdmin = false, role = 'user' } = parsed.data.testData;
+      if (actorRank(requestingUser) <= (ROLE_RANK[role] ?? 0)) {
+        return json(res, 403, { error: 'Not allowed to grant this role' });
+      }
 
       const userPayload = {
         email,
@@ -588,16 +639,19 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
 
       let { data, error } = await supabase.auth.admin.createUser(userPayload);
 
-      // If user already exists from a previous scan, delete and retry once
+      // An email that already exists belongs to whoever registered it —
+      // a real person on this service. It is NEVER deleted here; we simply
+      // refuse, and the caller picks another address.
       if (error && (error.message?.includes('already') || error.status === 422)) {
-        try {
-          const { data: existingUsers } = await supabase.auth.admin.listUsers();
-          const existing = existingUsers?.users?.find((u: any) => u.email === email);
-          if (existing) await supabase.auth.admin.deleteUser(existing.id);
-        } catch { /* best effort */ }
-        const retry = await supabase.auth.admin.createUser(userPayload);
-        data = retry.data;
-        error = retry.error;
+        await logAuditEvent(supabase, {
+          actorEmail: requestingUser.email || 'admin',
+          action: 'Test user creation refused',
+          category: 'user',
+          targetEmail: email,
+          details: `Email ${email} already exists; nothing was deleted`,
+          severity: 'warning',
+        });
+        return json(res, 409, { error: 'User already exists. Nothing was deleted; pick a fresh test address.' });
       }
 
       if (error) throw error;
@@ -631,6 +685,9 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
       const { data: userData } = await supabase.auth.admin.getUserById(targetUserId);
       if (!userData?.user) return json(res, 404, { error: 'User not found' });
       if (userData.user.email === ADMIN_EMAIL) return json(res, 403, { error: 'Cannot delete the owner account' });
+      if (!roleChangeAllowed(requestingUser, userData.user, 'user')) {
+        return json(res, 403, { error: 'Not allowed to delete this account' });
+      }
 
       const targetEmail = userData.user.email;
 
@@ -1034,7 +1091,10 @@ async function handleSubscription(req: VercelRequest, res: VercelResponse, actio
   // Entitlement comes from app_metadata, which only the service-role key can
   // write. user_metadata is client-writable — reading status from there let
   // any user grant themselves a subscription with a single updateUser call.
-  // Display fields (plan, trial_end, failure counts) stay in user_metadata.
+  // Display fields (trial_end, failure counts) stay in user_metadata. The plan
+  // name does not: it is derived from the status, so it cannot say "Pro" for
+  // an account billing does not know about (the client's resolvePlan in
+  // src/lib/subscriptionPlan.ts applies the same rule).
   const rawStatus = readSubscriptionStatus(userData.user);
 
   // Grace-period enforcement: a past_due user keeps access during the dunning
@@ -1043,15 +1103,16 @@ async function handleSubscription(req: VercelRequest, res: VercelResponse, actio
     return json(res, 200, {
       subscribed: false,
       status: 'expired',
-      plan: metadata.plan || 'Starter',
+      plan: 'Starter',
       graceEndedAt: metadata.last_payment_failure_at || null,
     });
   }
 
+  const subscribed = rawStatus === 'active' || rawStatus === 'trialing' || rawStatus === 'past_due';
   return json(res, 200, {
-    subscribed: rawStatus === 'active' || rawStatus === 'trialing' || rawStatus === 'past_due',
+    subscribed,
     status: rawStatus,
-    plan: metadata.plan || 'Starter'
+    plan: subscribed ? 'Pro' : 'Starter',
   });
 }
 
@@ -1773,6 +1834,10 @@ async function handleAdminBulk(req: VercelRequest, res: VercelResponse, supabase
             results.failed.push({ id: uid, error: 'Cannot change owner' });
             continue;
           }
+          if (!roleChangeAllowed(user, userData.user, role)) {
+            results.failed.push({ id: uid, error: 'Not allowed to change this role' });
+            continue;
+          }
           await supabase.auth.admin.updateUserById(uid, {
             // app_metadata is the authorization source of truth (service-role only).
             app_metadata: {
@@ -2091,6 +2156,68 @@ const PushSendSchema = z.object({
  * users' phones. Fails closed when FCM credentials are absent — the response
  * says `configured: false` so the admin UI can explain instead of error.
  */
+const FsrsTuneSchema = z.object({
+  timeZone: z.string().max(64).optional(),
+});
+
+/**
+ * POST /api/fsrs/tune — fits personal FSRS-6 parameters to the caller's own
+ * review history (card_reviews) and returns them; the app stores them in
+ * user_fsrs_params. Reads only, and only the authenticated user's rows.
+ * See _lib/fsrsTraining.ts.
+ */
+async function handleFsrs(req: VercelRequest, res: VercelResponse, action?: string) {
+  if (action !== 'tune') return json(res, 404, { error: 'Unknown fsrs action' });
+  if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+
+  const user = await authenticateUser(req, res);
+  if (!user) return;
+  const parsed = validateBody(res, FsrsTuneSchema, req.body ?? {});
+  if (!parsed.ok) return;
+
+  const { createClient } = await import('@supabase/supabase-js');
+  const supabase = createClient(
+    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '',
+    process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  );
+
+  // When per-review history began; see HISTORY_MIGRATION.
+  const { data: ledger } = await supabase
+    .from('schema_migrations')
+    .select('applied_at')
+    .eq('version', HISTORY_MIGRATION)
+    .maybeSingle();
+  const historyStart = new Date(ledger?.applied_at ?? HISTORY_FALLBACK_START);
+
+  const rows: ReviewRow[] = [];
+  const PAGE = 1000;
+  while (rows.length < MAX_REVIEW_ROWS) {
+    const { data, error } = await supabase
+      .from('card_reviews')
+      .select('card_id, rating, reviewed_at')
+      .eq('user_id', user.id)
+      // All of them, older ones included: buildRevlog leaves out any card
+      // with a review from before historyStart (at most one row per card).
+      .order('reviewed_at', { ascending: true })
+      .range(rows.length, rows.length + PAGE - 1);
+    if (error) {
+      console.error('fsrs/tune: reading card_reviews failed:', error.message);
+      return json(res, 500, { error: 'Could not read review history' });
+    }
+    rows.push(...((data ?? []) as ReviewRow[]));
+    if (!data || data.length < PAGE) break;
+  }
+
+  let result;
+  try {
+    result = await tuneFsrs6(rows, { historyStart, timeZone: parsed.data.timeZone ?? 'UTC' });
+  } catch (err: any) {
+    console.error('fsrs/tune: optimizer failed:', err?.message ?? err);
+    return json(res, 503, { error: 'Optimizer unavailable' });
+  }
+  return json(res, 200, result);
+}
+
 async function handlePush(req: VercelRequest, res: VercelResponse, action?: string) {
   if (action !== 'send') return json(res, 404, { error: 'Unknown push action' });
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });

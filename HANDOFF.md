@@ -12,14 +12,14 @@ the traps that cost real time.
 
 | | |
 |---|---|
-| Version | 2.3.6 (root, app, Android and Wear agree; Windows reads it from `bonamind-web/package.json`). **Windows 2.3.5 published 2026-10-19** (`desktop-v2.3.5`, marked latest). 2.3.6 (tag `desktop-v2.3.6` once its PR merges) clears the 2.3.5 leftovers: Updates in Settings, the paper Quick Review card and drop overlay, file-named courses, the tray shortcut label, and Quick Review's stale cache. Play's versionCode 14 still says 2.0.0 |
+| Version | 2.3.7 (root, app, Android and Wear agree; Windows reads it from `bonamind-web/package.json`). **Windows 2.3.5 is the latest published release** (`desktop-v2.3.5`, 2026-10-19). The `desktop-v2.3.6` release was built but left as a draft, so no one got it; 2.3.7 (tag `desktop-v2.3.7`) carries its changes plus everything in CHANGELOG since, and is the build the private realtime channels need before Realtime public access is turned off. Delete the 2.3.6 draft once 2.3.7 is published. Play's versionCode 14 still says 2.0.0 |
 | Play | versionCode 14 (the BonaMind rename, built after #172 and #176), closed testing (Alpha), **rolled out and sent for review 2026-10-16** together with the BonaMind listing |
 | Branch | `main` at `03d102ed` (2026-10-18, through #181: the Windows app's own layout (#180) and its paper-and-ink look; the BonaMind rename finished in #177; #176 the Gradle heap fix). Repo renamed to `shipking-ai/BonaMind` 2026-10-13 |
 | CI | Node **22 + 24** (20 dropped, EOL); required checks are `build-and-test (22.x)` and `(24.x)` |
 | Migrations | all applied through `20260925_close_admin_oracle.sql` (verified live 2026-09-28); merged since: `20260929_cards_rls_owner_and_deck.sql` (#116) and `20260930_marketplace_fork_and_listing.sql` (#137) — **live application of those two not re-verified** |
 | iOS | builds and screenshots in CI (`mobile-ios.yml`); unsigned device IPA on demand; **never run on a real phone yet** |
 | Native app | `mobile/` (Expo SDK 57, RN 0.86) + `packages/core` (`@bonamind/core`). Part 1 merged (#156) and runs in Expo Go on a real iPhone; unsigned IPA built on `main` 2026-10-12. Part 2 (create a course on the phone) merged (#164). Part 3 (classes, server-graded quizzes) pushed 2026-10-21 with `b7b41d86` — see the 2026-10-19 section. Part 4 (billing card + Stripe checkout + daily review reminder) sits on `main` 2026-10-20 — see the 2026-10-20 section |
-| Tests | 137 files / 968 declared cases (734 unit, 155 API, 26 seeded Playwright, 53 in `packages/core`). The seeded e2e specs skip in CI — they mint real accounts with the service-role key, which CI does not have |
+| Tests | 137 files / 968 declared cases (734 unit, 155 API, 26 seeded Playwright, 53 in `packages/core`). The seeded e2e specs run in CI against a throwaway local Supabase built from `supabase/schema.sql` plus every migration |
 
 ---
 
@@ -159,15 +159,17 @@ value:
   - Push on iOS needs APNs (Apple Developer account) plus Firebase iOS
     config; until then `pushService` reports it unavailable.
   - Next: Apple Developer Program, then a signed TestFlight job.
-- **Personal FSRS tuning needs rebuilding.** The scheduler now uses the
-  official `ts-fsrs` (FSRS-6, long-term mode, whole-day intervals). The old
-  hand-written scheduler made intervals ~140x too long (Hard could schedule
-  36,500 days out); `20260922000000_fsrs_scheduler_repair.sql` reset the cards
-  it had written. `fsrsAdaptation.ts` still tunes a 20-number vector for the
-  old model, so `scheduleFSRS` ignores anything but a full 21-number FSRS-6
-  vector — profile chips and the starting-difficulty nudge still work, but
-  per-user weights do not affect intervals until the tuner is rebuilt on the
-  FSRS-6 optimizer (`fsrs-rs` / its WASM build).
+- **Personal FSRS-6 tuning runs on the server.** The scheduler uses the
+  official `ts-fsrs` (FSRS-6, long-term mode, whole-day intervals) and
+  applies a personal vector only when it is 21 FSRS-6 numbers.
+  `POST /api/fsrs/tune` (`api/_lib/fsrsTraining.ts`) fits one with the
+  official optimizer (`@open-spaced-repetition/binding`, fsrs-rs; native,
+  **needs Node 24**, which the Vercel project runs) from the caller's
+  `card_reviews`, and returns it only when its log loss beats the defaults.
+  The app asks once there are 400 usable reviews, at most once a day, saves
+  the fit to `user_fsrs_params` and refits after 30 days. Cards first
+  reviewed before `20260916000000_card_reviews_history` are left out (their
+  early history was not kept). Rows from the old 20-number tuner are ignored.
 
 - **Voice study listening on Android** (merged in #79).
   Android WebView has no `SpeechRecognition`, so spoken answers never worked
@@ -201,6 +203,35 @@ value:
 ## Traps
 
 Each of these cost real time. None are obvious from the code.
+
+### Production deploys come only from Vercel's Git integration
+
+Until 2026-11-05 each merge to main was deployed twice: by Vercel's Git
+integration and by a GitHub Actions workflow, `deploy.yml`
+(`vercel pull` + `vercel build` + `vercel deploy --prebuilt --prod`). Two
+things went wrong:
+
+- They raced, and the workflow ran one copy per merge side by side, so
+  older commits sometimes went live after newer ones. Each build has new
+  file names, so every switch broke open tabs, and one was left blank.
+- `vercel pull` can't read variables stored as **Sensitive**; it writes
+  `[SENSITIVE]` instead. `VITE_TURNSTILE_SITE_KEY` was stored that way, so
+  the workflow's builds shipped `[SENSITIVE]` as the site key. Whenever its
+  deploy landed last, password sign-in, sign-up and reset were stuck behind
+  "Couldn't load the verification check". Same-commit builds also got
+  different file names because that one value differed.
+
+`deploy.yml` is gone; Vercel builds with the real values and promotes the
+newest commit. Don't add a second production deploy back
+(`src/__tests__/deployPipeline.test.ts` fails if a workflow runs
+`vercel deploy --prod`). VITE_ values are public, so never store one as
+Sensitive; the build now fails if one arrives as `[SENSITIVE]`
+(`vite-plugins/no-redacted-env.ts`).
+
+Tabs that still hit a missing file recover by themselves:
+`public/boot-recovery.js` handles the main script and its CSS, and
+`src/lib/staleDeployRecovery.ts` handles chunks loaded later. Missing files
+under `/assets/` get a 404, not `index.html`.
 
 ### `verify_jwt: true` does not mean "signed-in users only"
 
@@ -279,6 +310,15 @@ The worker is now web-only and actively unregistered on native.
 Adding a `user_metadata` fallback "for compatibility" reintroduces a paywall
 bypass: `auth.updateUser` lets any signed-in user write `user_metadata`
 directly. There is a regression test asserting the forged value is ignored.
+
+The plan **label** follows the same rule. Every screen that shows a plan
+reads `UserProfile.plan`, which comes from `resolvePlan()` in
+`bonamind-web/src/lib/subscriptionPlan.ts` (app_metadata only), and
+`/api/subscription` derives its `plan` from the status. Don't read
+`user_metadata.plan` or `user_profiles.plan` for display: the first is
+self-set, the second is never updated by billing, and the two showed the
+same account as "Pro" and "Free". `subscriptionPlan.test.ts` scans `src/`
+for a `metadata.plan` read.
 
 ### Play burns a versionCode permanently
 
@@ -622,8 +662,21 @@ the version `npx expo install --check` expects (29.5.14 for SDK 57).
 
 ## Running the seeded E2E specs locally
 
-`onboarding.spec.ts` and `spark.spec.ts` mint real accounts with the
-service-role key from the root `.env`; without it (CI) they skip. They need
+`onboarding.spec.ts`, `spark.spec.ts` and `aurora.spec.ts` mint real
+accounts with the service-role key; without one they skip. CI runs them
+against a local Supabase (`supabase start`, then
+`node bonamind-web/scripts/e2e-local-db.mjs` to apply `supabase/schema.sql`
+and every migration; see the e2e job in `ci.yml`), which is also the safe way
+to run them here: point `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` and
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at the local stack
+(`npx supabase status -o env`) instead of the live project.
+
+`supabase/schema.sql` is a schema-only dump of the live `public` schema
+(13 Nov 2026), the baseline the migrations build on; refresh it with
+`npx supabase db dump --db-url '<session pooler URL>' --schema public -f supabase/schema.sql`.
+The seeder signs in by verifying a magic-link token in Node and storing the
+session; the website's code flow (PKCE) ignores the `#access_token` link the
+old seeder relied on. The specs need
 the Vite dev server on 3001 (the spark force hook is dev-only) and the API
 somewhere else — `bonamind-web/.env` points the `/api` proxy at 3001, i.e.
 at Vite itself, which hangs every API call. Run the API on 3002 and override
@@ -1527,12 +1580,16 @@ the moment credentials arrive. Nothing else in the code changes when they do.
 
 ### Activation checklist (human, no code)
 
-1. Firebase console → project + Android app `com.bonamind.app` (debug build
-   uses `com.bonamind.app.debug` — register it too if pushes are wanted in
+1. Firebase console → project + Android app `com.auramind.app`, the
+   permanent applicationId (not `com.bonamind.app`; the debug build uses
+   `com.auramind.app.debug` — register it too if pushes are wanted in
    debug).
-2. `google-services.json` → `bonamind-web/android/app/` and rebuild. The
-   gradle plugin applies itself when the file exists (already wired in
-   `app/build.gradle`).
+2. `google-services.json`: for local builds, into
+   `bonamind-web/android/app/` (the gradle plugin applies itself when the
+   file exists). For Play builds, the repository secret
+   `GOOGLE_SERVICES_JSON` (the whole file); `mobile-android.yml` writes it
+   with `scripts/write-google-services.mjs`, warns when the secret is unset
+   and fails when the file has no client for the app's applicationId.
 3. Service account with `firebase-messaging(sender)` → key JSON → set
    `FCM_PROJECT_ID` + `FCM_SERVICE_ACCOUNT_KEY` (raw or base64) on the API.
 4. Test: enable push in app Settings on a device (token lands in
@@ -1583,7 +1640,7 @@ Everything lives in `NovaDashboardShell.tsx`.
 
 ### Verification
 
-`e2e/aurora.spec.ts` (seeded session, skips in CI like the other seeded
+`e2e/aurora.spec.ts` (seeded session, run in CI like the other seeded
 specs): scrolls `main#nova-main-content` by 700px, reads computed
 transform/filter of both background layers before/after, asserts ≥2 layers
 moved and `.nova-shell` did not. Measured, not eyeballed. Plus web
@@ -1689,9 +1746,9 @@ Applied to production by hand (2026-09-22 14:34Z) and checked after:
 ### Traps found here
 
 - **The personal FSRS tuner went with the old math.** `fsrsAdaptation`'s
-  weight vector was fitted to the broken scheduler, so it had to go; a
-  replacement should use the FSRS-6 optimizer against `card_reviews`. 38
-  reviewed cards is far too little to fit — leave it until there are hundreds.
+  weight vector was fitted to the broken scheduler, so it had to go. Its
+  replacement fits FSRS-6 with the official optimizer on the server (see
+  "Personal FSRS-6 tuning" above) and waits for 400 usable reviews.
 - **A migration only on `main` is not in your working copy.** Checking out a
   branch that predates it and running `npm run migrate` gives a confusing
   "file not found"; `git checkout origin/main -- supabase/migrations/<file>`
@@ -1873,11 +1930,56 @@ Full suite 553 green at the time.
   only path that proves the ActivityKit integration.
 - **Still unproven, and only a real device can prove it:** the Dynamic Island
   and lock-screen layout, and push-driven updates. There is no `simctl` API to
-  enable Live Activities on a simulator, so CI cannot close this. Tracked with
-  the TestFlight work.
+  enable Live Activities, and a simulator screenshot is not the Island. Tracked
+  with the TestFlight work.
 - **Trap for the next person:** `bonamind_ci_live_session` is **not** a
   boolean — `LiveActivityDriver` writes `session-mounted:<path>`. Comparing it
-  to `true` fails every run. The other five keys are `"true"`/`"false"`.
+  to `true` fails every run. `bonamind_ci_live_plugins` and
+  `bonamind_ci_live_device` are descriptive strings too; `available`,
+  `started` and `updated` are `"true"`/`"false"`.
+
+### Update 2026-10-11 — the simulator now allows them, and a race showed up
+
+- **What changed underneath:** the hosted runners' iPhone18,1 / iOS 26.4.1
+  simulator reports `areActivitiesEnabled == true` (seen since at least run
+  `37882651460`, 2026-10-09). Every run now takes the `available=true` branch,
+  so the gate requires a real `started=true` + `updated=true`. The refusal
+  branch is still there for older images, but it no longer runs. The
+  start/update integration really is exercised in CI now. The layout still is
+  not (see above).
+- **The flake:** run `38197218275` failed with "started but never updated".
+  Its commit only touched `mobile/`, so nothing in the Capacitor app changed.
+  Root cause: `LiveActivityDriver` set its update on a timer from **mount**,
+  independent of its own start. That boot was slow: the first bridge
+  replies came back in one burst 23 s after launch, against ~4 s on a passing
+  run, so the driver's earlier calls sat waiting. By the time the probe
+  finished, the 4 s timer had already fired. The update reached the plugin before any activity existed,
+  and `update()` resolved `updated:false` **without logging**. So the log
+  showed two starts and no update line, and prefs said `updated: false`.
+- **Why two starts:** in the preview, `StudyModePage` mirrored the session
+  itself (`startSessionLiveUpdate`, no probe), as well as the driver. That is
+  the start with no `LIVE_ACTIVITY_PROBE` before it. The two raced:
+  whichever landed second ended the other's activity, and the page could
+  replace the activity after the driver had already updated it. The passing
+  run had the same double start. It only passed because of the order the two
+  happened to land in.
+- **Fix:** the driver now awaits its start, waits `LIVE_ACTIVITY_UPDATE_MS`,
+  and only then updates. If the start fails it records `updated=false` without
+  calling the plugin. `StudyModePage` neither starts nor ends a session when
+  given preview data, so the driver is the only owner of the activity. The
+  plugin logs `LIVE_ACTIVITY_UPDATED:false (no current activity)` instead of
+  failing silently. The live-boot step uninstalls the app before installing:
+  installing over the tour build kept its data container, so any key the
+  live-boot process never wrote still held the tour's value. A driver that
+  stalled before writing `updated` would have read as the tour's `true`.
+  Pinned by `src/__tests__/liveActivityDriver.test.tsx` (a start slower than
+  the hold, a refused start, unmount, and the preview page not starting or
+  ending a session).
+- **Trap:** reading this log, an update with no `LIVE_ACTIVITY_UPDATED` line
+  used to mean either "never called" or "called with no activity". Only the
+  second now logs (`:false`). And the bridge is one serial queue
+  (`CapacitorBridge.dispatchQueue`), so plugin calls run in the order JS
+  issued them. Order the JS. A delay will not fix this.
 
 ---
 
@@ -2043,6 +2145,43 @@ the first choice. Planned: on-device text recognition (Apple Vision / ML Kit)
 once the app moves off Expo Go to development builds; it's free, offline and
 private, with the server as the fallback.
 
+---
+
+## 2026-10-18 - One plan label, from app_metadata
+
+The same account showed two plans. The Windows, iPhone and Android settings
+showed `user.plan`, which App.tsx mapped from `user_metadata.plan` (writable
+by the user with one `auth.updateUser` call; the owner's account said "Pro").
+The full settings page showed `user_profiles.plan` via
+`userService.getCurrentUser()`, which billing never updates ("Free").
+
+Now there is one source: `resolvePlan(authUser)` in
+`src/lib/subscriptionPlan.ts`, which reads `app_metadata.subscription_status`
+and returns `Pro` for `active`, `trialing` or `past_due` and `Starter`
+otherwise. No fallback to user_metadata.
+- `App.tsx` builds `profile.plan` with it, so the workspace user, every
+  settings screen and analytics' `plan` trait agree. `updateUserProfile` no
+  longer writes `plan` into user_metadata.
+- `userService.getCurrentUser()` uses it too, and the full settings page and
+  Android settings show the workspace plan first. The "Free" fallback is gone;
+  the label is `Starter` everywhere.
+- `/api/subscription` returns `plan` derived from the status instead of
+  echoing `user_metadata.plan`.
+
+What you'll see: a **staff account with no subscription now reads
+"Starter"**. hasFreeAccess still unlocks everything, but the label says what
+billing records, not what the role grants. If the owner's account shows
+Starter, that is app_metadata saying there is no subscription.
+
+Left alone: the Stripe webhook and the dunning cron still write
+`user_metadata.plan`. Nothing reads it any more, so it is dead data, not a
+second source. The `user_profiles.plan` column is likewise unread for display.
+
+Tests: `subscriptionPlan.test.ts` (resolver, plus a scan of `src/` for any
+`metadata.plan` read and checks on each display path),
+`userServicePlan.test.ts`, two cases in `windowsSettings.test.tsx`, and three
+in `api/tests/entitlement-source.test.ts` for `/api/subscription`.
+
 ## 2026-10-19 - Native app, part 3: classes verified end-to-end, on the web
 
 The classes port (the website's classrooms, into the native app) is now
@@ -2206,7 +2345,7 @@ What changed (the ones that actually break if missed):
 - `vercel.json` (build/dev commands + `outputDirectory`), root `package.json`
   scripts, `run-migrations.js`, `api/server.js` (serves `dist` locally),
   `api/scripts/verify-launch.mjs`.
-- Seven workflows: `ci.yml`, `deploy.yml`, `desktop-windows.yml`,
+- Six workflows: `ci.yml`, `desktop-windows.yml`,
   `migration-drift.yml`, `mobile-android.yml`, `mobile-ios.yml`,
   `scheduled-checks.yml` — `cd`, `working-directory`, cache-dependency,
   artifact and path-filter entries.

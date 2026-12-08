@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Loader2 } from "@/components/icons";
 import { supabase } from "../../services/database/supabase";
@@ -12,6 +12,8 @@ import { Capacitor } from "../../lib/nativeShim";
 import { isAppShell, isDesktopApp } from "../../lib/platform";
 import { readClientEnv } from "../../lib/env";
 import { hasCompletedOnboarding } from "../../lib/onboardingGate";
+import { PRODUCT_SITE_URL } from "../../lib/branding";
+import { authCallbackUrl } from "../../lib/authFlow";
 
 /** The Windows app can finish OAuth via bonamind:// once Supabase allows it. */
 function desktopOAuthEnabled(): boolean {
@@ -96,6 +98,11 @@ export default function AuthPage() {
           password,
           options: {
             ...(captchaToken ? { captchaToken } : {}),
+            // Back to the callback, which finishes the sign-in. Without it
+            // Supabase sends the link to the Site URL (the home page). The
+            // installed apps' own origin isn't a website, so they keep the
+            // project default.
+            ...(isAppShell() ? {} : { emailRedirectTo: authCallbackUrl() }),
           },
         });
         if (signUpError) throw signUpError;
@@ -177,7 +184,7 @@ export default function AuthPage() {
     try {
       await supabase.auth.signInWithOAuth({
         provider: "notion",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
+        options: { redirectTo: authCallbackUrl() },
       });
       setLoading(false);
     } catch (err: any) {
@@ -200,7 +207,7 @@ export default function AuthPage() {
     try {
       await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
+        options: { redirectTo: authCallbackUrl() },
       });
       // Success: the browser redirects to the provider. Exiting the loading
       // state guards the edge case where the redirect is deferred/blocked.
@@ -428,6 +435,29 @@ export default function AuthPage() {
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  {mode === "login" && (
+                    <div className="mt-1.5 text-right">
+                      {/* The reset email links to a web page, which can't open
+                          inside the installed apps, so they reset on the site. */}
+                      {isAppShell() ? (
+                        <a
+                          href={`${PRODUCT_SITE_URL}/reset-password`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#8B5CF6] text-xs hover:text-[#A78BFA] transition-colors"
+                        >
+                          Forgot password?
+                        </a>
+                      ) : (
+                        <Link
+                          to="/reset-password"
+                          className="text-[#8B5CF6] text-xs hover:text-[#A78BFA] transition-colors"
+                        >
+                          Forgot password?
+                        </Link>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
               {mode === "signup" && !mfaPending && (

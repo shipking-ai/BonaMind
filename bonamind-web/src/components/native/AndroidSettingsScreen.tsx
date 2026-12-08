@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -27,6 +27,8 @@ import { useAppPreference } from "../../lib/appPreferences";
 import { hapticSelection, hapticSuccess, hapticTap, hapticWarning } from "./androidHaptics";
 import { userService } from "../../services/user/userService";
 import { analyticsService } from "../../services/analytics/analyticsService";
+import { buildDataExport, downloadTextFile, type RowsClient } from "../../services/data/dataExportService";
+import { requireSupabase } from "../../services/database/supabase";
 import { useReminderSync } from "../../hooks/useReminderSync";
 import { useVoiceOptions } from "../../hooks/useVoiceOptions";
 import { BonaSpeech } from "../../lib/bonaSpeech";
@@ -42,6 +44,7 @@ import {
 import { deleteAvatar, uploadAvatar } from "../../services/user/avatarService";
 import ProfLinneaAvatar from "../bonamind/ProfLinneaAvatar";
 import { DeleteAccountModal } from "../settings/DeleteAccountModal";
+import { deleteAllRemoteSessions } from "../../services/chatSessionService";
 import type { UserProfile } from "../../types";
 
 type StoredValue<T> = [T, (value: T | ((previous: T) => T)) => void];
@@ -302,6 +305,29 @@ export default function AndroidSettingsScreen() {
   const { getAvailability, authenticate } = useBiometricAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
+  /**
+   * Turning history saving off must ask about the server copies (#216):
+   * switching off only clears local ones, so the remote sessions in
+   * ai_chat_sessions would stay. The result is shown either way.
+   */
+  const handleSaveChatHistoryChange = useCallback((next: boolean) => {
+    const wasOn = saveChatHistory;
+    setSaveChatHistory(next);
+    if (wasOn && !next && window.confirm('Also delete your saved chats from your account?')) {
+      void deleteAllRemoteSessions()
+        .then(({ deleted, failed }) => {
+          if (failed > 0) {
+            toast.error("Some saved chats couldn't be deleted. Turn history on and off to try again.");
+          } else {
+            toast.success(deleted > 0 ? "Saved chats deleted" : "No saved chats in your account");
+          }
+        })
+        .catch(() => {
+          toast.error("Couldn't delete your saved chats. Turn history on and off to try again.");
+        });
+    }
+  }, [saveChatHistory, setSaveChatHistory]);
+
   // Resolve the biometric detail line once: "Fingerprint" when ready,
   // "Add a fingerprint in system Settings" when not enrolled, and nothing
   // on web (this screen is Android-only, so a null detail hides the row).
@@ -429,23 +455,29 @@ export default function AndroidSettingsScreen() {
     }
   };
 
-  const exportData = () => {
-    const values = Object.keys(localStorage)
+  const exportData = async () => {
+    if (!userId) {
+      toast.error("You need to be signed in to export your data.");
+      return;
+    }
+    const localPreferences = Object.keys(localStorage)
       .filter((key) => key.startsWith("bonamind_"))
       .reduce<Record<string, string | null>>(
         (all, key) => ({ ...all, [key]: localStorage.getItem(key) }),
         {},
       );
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(values, null, 2)], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `bonamind-settings-${Date.now()}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    hapticSuccess();
-    toast.success("Settings exported");
+    try {
+      const bundle = await buildDataExport(userId, localPreferences, requireSupabase() as unknown as RowsClient);
+      downloadTextFile(
+        JSON.stringify(bundle, null, 2),
+        `bonamind-export-${Date.now()}.json`,
+        "application/json",
+      );
+      hapticSuccess();
+      toast.success("Data exported");
+    } catch {
+      toast.error("Export failed — try again.");
+    }
   };
 
   const clearLocalData = () => {
@@ -534,7 +566,7 @@ export default function AndroidSettingsScreen() {
             ref={fileRef}
             type="file"
             className="sr-only"
-            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void handleAvatar(file);
@@ -602,7 +634,7 @@ export default function AndroidSettingsScreen() {
             );
           })()}
           <small>
-            {profile?.plan || workspace?.user.plan || "Starter"} plan ·{" "}
+            {workspace?.user.plan || profile?.plan || "Starter"} plan ·{" "}
             {workspace?.user.streak ?? 0} day streak
           </small>
           {profileError && (
@@ -870,10 +902,10 @@ export default function AndroidSettingsScreen() {
             label="Anonymous usage analytics"
           />
         </AndroidSettingRow>
-        <AndroidSettingRow label="Save chat history" detail="Keep conversations on this device">
+        <AndroidSettingRow label="Save chat history" detail="Keep conversations on this device and in your account">
           <AndroidToggle
             value={saveChatHistory}
-            onChange={setSaveChatHistory}
+            onChange={handleSaveChatHistoryChange}
             label="Save chat history"
           />
         </AndroidSettingRow>

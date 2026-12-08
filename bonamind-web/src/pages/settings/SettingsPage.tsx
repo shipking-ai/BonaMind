@@ -5,6 +5,15 @@ import { toast } from 'sonner';
 import { useDashboardWorkspace } from '../../contexts/DashboardWorkspaceContext';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import { supabase, requireSupabase } from '../../services/database/supabase';
+// The export service takes a PostgREST-shaped subset of the client (see the
+// RowsClient note in dataExportService) — the cast lives at this boundary.
+import {
+  ankiTsv,
+  buildDataExport,
+  downloadTextFile,
+  fetchAllRows,
+  type RowsClient,
+} from '../../services/data/dataExportService';
 import { userService } from '../../services/user/userService';
 import { uploadAvatar, deleteAvatar } from '../../services/user/avatarService';
 import ProfLinneaAvatar from '../../components/bonamind/ProfLinneaAvatar';
@@ -28,7 +37,9 @@ import {
   type MfaFactor,
 } from '../../services/auth/mfaService';
 import type { UserProfile } from '../../types';
+import { deleteAllRemoteSessions } from '../../services/chatSessionService';
 import { DesktopSettingsSection } from '../../desktop/DesktopSettingsSection';
+import { isAndroidApp } from '../../lib/platform';
 
 type MfaStep =
   | { step: 'idle' }
@@ -389,6 +400,29 @@ export default function SettingsPage() {
     navigate('/reset-password');
   }, [navigate]);
 
+  /**
+   * Turning history saving off must ask about the server copies (#216):
+   * switching off only clears local ones, so the remote sessions in
+   * ai_chat_sessions would stay. The result is shown either way.
+   */
+  const handleSaveChatHistoryChange = useCallback((next: boolean) => {
+    const wasOn = saveChatHistory;
+    setSaveChatHistory(next);
+    if (wasOn && !next && window.confirm('Also delete your saved chats from your account?')) {
+      void deleteAllRemoteSessions()
+        .then(({ deleted, failed }) => {
+          if (failed > 0) {
+            toast.error("Some saved chats couldn't be deleted. Turn history on and off to try again.");
+          } else {
+            toast.success(deleted > 0 ? "Saved chats deleted" : "No saved chats in your account");
+          }
+        })
+        .catch(() => {
+          toast.error("Couldn't delete your saved chats. Turn history on and off to try again.");
+        });
+    }
+  }, [saveChatHistory, setSaveChatHistory]);
+
   const handleManageSubscription = useCallback(async () => {
     try {
       // If the user already has a Stripe customer, open the billing portal
@@ -439,32 +473,43 @@ export default function SettingsPage() {
   }, []);
 
   const handleResetProgress = useCallback(() => {
-    if (!window.confirm('This will reset all your study progress and streaks. Are you sure?')) return;
+    if (!window.confirm('This clears the study progress cached on this device. Your cards, decks and progress stored in your account are untouched. Continue?')) return;
     const keep = ['bonamind_theme', 'bonamind_dailyGoal', 'bonamind_newCards', 'bonamind_maxReviews'];
     const keys = Object.keys(localStorage).filter(k => k.startsWith('bonamind_') && !keep.includes(k));
     keys.forEach(k => localStorage.removeItem(k));
-    toast.success('Progress reset');
+    toast.success('Offline progress cleared');
   }, []);
 
   const handleExportData = useCallback(async () => {
-    const stats = Object.keys(localStorage)
-      .filter(k => k.startsWith('bonamind_'))
-      .reduce((acc, k) => ({ ...acc, [k]: localStorage.getItem(k) }), {} as Record<string, string | null>);
-    const blob = new Blob([JSON.stringify(stats, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `bonamind-export-${Date.now()}.json`; a.click();
-    URL.revokeObjectURL(url);
-    toast.success('Data exported');
+    try {
+      const client = await requireSupabase();
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) { toast.error('You need to be signed in to export your data.'); return; }
+      const localPreferences = Object.keys(localStorage)
+        .filter(k => k.startsWith('bonamind_'))
+        .reduce((acc, k) => ({ ...acc, [k]: localStorage.getItem(k) }), {} as Record<string, string | null>);
+      const bundle = await buildDataExport(user.id, localPreferences, client as unknown as RowsClient);
+      downloadTextFile(JSON.stringify(bundle, null, 2), `bonamind-export-${Date.now()}.json`, 'application/json');
+      toast.success('Data exported');
+    } catch (err) {
+      console.error('[settings] data export failed:', err);
+      toast.error('Export failed — try again.');
+    }
   }, []);
 
   const handleExportAnki = useCallback(async () => {
-    const blob = new Blob(['# BonaMind Anki Export\n# Format: Front\tBack\n'], { type: 'text/tab-separated-values' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `bonamind-anki-${Date.now()}.tsv`; a.click();
-    URL.revokeObjectURL(url);
-    toast.success('Anki package exported');
+    try {
+      const client = await requireSupabase();
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) { toast.error('You need to be signed in to export your cards.'); return; }
+      const rows = (await fetchAllRows(client as unknown as RowsClient, 'cards', user.id)) as { front: string; back: string }[];
+      if (rows.length === 0) { toast.info('No cards yet — nothing to export.'); return; }
+      downloadTextFile(ankiTsv(rows), `bonamind-anki-${Date.now()}.tsv`, 'text/tab-separated-values');
+      toast.success(`Exported ${rows.length} cards for Anki`);
+    } catch (err) {
+      console.error('[settings] anki export failed:', err);
+      toast.error('Export failed — try again.');
+    }
   }, []);
 
   const handleDeleteAccount = useCallback(() => {
@@ -536,13 +581,15 @@ export default function SettingsPage() {
               )}
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="px-2 py-0.5 rounded-full bg-[#7C3AED]/10 text-[#8B5CF6] text-[9px] font-medium shrink-0">
-                  {profile?.plan || 'Free'}
+                  {workspace?.user?.plan || profile?.plan || 'Starter'}
                 </span>
               </div>
               <p className="text-[#7A7A96] text-xs mt-1">{profile?.email || ''}</p>
-              <button onClick={handleManageSubscription} className="text-[#8B5CF6] text-[10px] font-medium hover:text-[#7C3AED] transition-colors mt-1">
-                Manage subscription
-              </button>
+              {!isAndroidApp() && (
+                <button onClick={handleManageSubscription} className="text-[#8B5CF6] text-[10px] font-medium hover:text-[#7C3AED] transition-colors mt-1">
+                  Manage subscription
+                </button>
+              )}
             </div>
             <div className="flex gap-2 mt-2 sm:mt-0 flex-wrap">
               <button onClick={handleChangePassword} className="px-4 py-2 border border-[#2A2A3A] text-[#F0EFFE] text-xs font-medium rounded-lg hover:border-[#3A3A4F] transition-all">
@@ -724,7 +771,7 @@ export default function SettingsPage() {
             </SettingRow>
             <div className="border-t border-[#2A2A3A]/30" />
             <SettingRow label="Save AI chat history">
-              <Toggle label="Save AI chat history" on={saveChatHistory} onChange={setSaveChatHistory} />
+              <Toggle label="Save AI chat history" on={saveChatHistory} onChange={handleSaveChatHistoryChange} />
             </SettingRow>
           </div>
         </div>
@@ -801,11 +848,11 @@ export default function SettingsPage() {
             <div className="border-t border-[#2A2A3A]/30" />
             <div className="flex items-center justify-between py-2.5">
               <div>
-                <div className="text-[#F0EFFE] text-xs">Reset progress</div>
-                <div className="text-[#7A7A96] text-[10px] mt-0.5">Reset all study progress and streaks</div>
+                <div className="text-[#F0EFFE] text-xs">Reset progress (this device)</div>
+                <div className="text-[#7A7A96] text-[10px] mt-0.5">Clears the offline study cache on this device — your account data is untouched</div>
               </div>
               <button onClick={handleResetProgress} className="px-4 py-1.5 border border-red-500/30 text-red-400 text-[11px] font-medium rounded-lg hover:bg-red-500/10 transition-all">
-                Reset
+                Clear
               </button>
             </div>
           </div>
@@ -859,9 +906,9 @@ export default function SettingsPage() {
       <div className="mt-8 bg-[#111118] border border-red-500/20 rounded-xl p-6">
           <SectionHeader icon={AlertTriangle} title="Danger Zone" subtitle="Irreversible actions. Proceed with care." />
           <div className="space-y-3">
-            {['Export your data', 'Export Anki package', 'Delete account'].map((item, i) => {
+            {['Export your data', 'Export cards for Anki (TSV)', 'Delete account'].map((item, i) => {
               const handler = item === 'Export your data' ? handleExportData
-                : item === 'Export Anki package' ? handleExportAnki
+                : item === 'Export cards for Anki (TSV)' ? handleExportAnki
                 : handleDeleteAccount;
               return (
                 <div key={i} className="flex items-center justify-between py-2">
@@ -953,9 +1000,7 @@ function AvatarEditor({
     }
     await onChangeRef.current(result.url);
     toast.success(
-      file.type === 'image/gif' || file.type === 'image/svg+xml'
-        ? 'Animated avatar saved.'
-        : 'Avatar saved.',
+      file.type === 'image/gif' ? 'Animated avatar saved.' : 'Avatar saved.',
     );
   }, [userId]);
 
@@ -1053,7 +1098,7 @@ function AvatarEditor({
             <input
               ref={inputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];

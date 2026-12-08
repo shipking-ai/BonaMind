@@ -2,12 +2,9 @@ package com.auramind.app;
 
 import androidx.annotation.NonNull;
 
-import com.getcapacitor.JSObject;
 import com.google.android.gms.wearable.DataEvent;
 import com.google.android.gms.wearable.DataEventBuffer;
 import com.google.android.gms.wearable.DataItem;
-import com.google.android.gms.wearable.DataMap;
-import com.google.android.gms.wearable.DataMapItem;
 import com.google.android.gms.wearable.WearableListenerService;
 
 /**
@@ -22,14 +19,12 @@ public class WearSyncListenerService extends WearableListenerService {
         for (DataEvent event : dataEvents) {
             if (event.getType() != DataEvent.TYPE_CHANGED) continue;
             DataItem item = event.getDataItem();
-            if (!WearSyncPlugin.GRADE_PATH.equals(item.getUri().getPath())) continue;
-            DataMap dm = DataMapItem.fromDataItem(item).getDataMap();
-            JSObject grade = new JSObject();
-            grade.put("sessionId", dm.getString("sessionId", ""));
-            grade.put("cardId", dm.getString("cardId", ""));
-            grade.put("rating", dm.getInt("rating", 0));
-            grade.put("timestamp", dm.getLong("timestamp", 0L));
-            WearSyncBridge.emit(grade);
+            if (!WearSyncPlugin.isGradePath(item.getUri().getPath())) continue;
+            // The item stays until the app has applied the grade and calls
+            // ackGrade: this service also runs while the app is closed, and a
+            // grade held only in memory here would die with the process.
+            // WearSyncPlugin.replayPendingGrades delivers it later instead.
+            WearSyncBridge.emit(WearSyncPlugin.gradeFrom(item));
         }
     }
 }

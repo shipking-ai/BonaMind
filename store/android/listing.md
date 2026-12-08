@@ -1,8 +1,13 @@
 # BonaMind — Google Play Store Listing
 
-> **v1 copy approved for upload directly into the Play Console.** Brand: BonaMind
-> (CogniVect, Inc). The "About" section is unchanged — CogniVect is internal-only
-> for v1. See `store/PRE_LAUNCH_CHECKLIST.md` for the full pre-flight.
+> **v1 copy approved for upload directly into the Play Console.** Brand: BonaMind.
+> No parent-company name appears in the listing — CogniVect, Inc. is being
+> dissolved (see the FROZEN block in `src/lib/branding.ts`), so there is nothing
+> to attribute the listing to and nothing to declare as developer.
+>
+> The store's **"Developer/Vendor Name" and contact fields still need updating**
+> in the Play Console — those are console settings, not files, and they must match
+> whatever entity is confirmed as the operator. See `store/PRE_LAUNCH_CHECKLIST.md`.
 
 ---
 
@@ -24,14 +29,14 @@ WHAT YOU GET
 • AI-generated flashcards — drop a PDF, a video link, or a topic; BonaMind turns it into a deck in under a minute.
 • Personalized spaced repetition — the algorithm learns YOUR memory and reshapes its schedule around it. The longer you use BonaMind, the faster you remember.
 • Active recall + retrieval practice — proven to outperform re-reading by 2-3x.
-• Offline-first — all your decks live on your device; sync when you're back online.
+• Offline-first — study your cached decks without a connection; every device syncs through your account when you're back online.
 • Streaks, leagues, and friends — gentle pressure to keep your study habit alive, but never burn-out inducing.
 • Memory Palace + Flow Mode — turn your hardest topic into a visual walkthrough or enter distraction-free deep-study mode.
 • Concept Maps — see how ideas in a deck connect to each other.
 
 PRIVACY-FIRST
 
-Your decks and notes stay on your device. We don't sell your study data. We use post-hoc analytics (PostHog) only for product improvement, and Sentry only for crash reports. The full privacy policy is at https://bonamind.app/privacy.
+Your account stores your decks, notes and study progress so every device stays in sync — they don't live only on your device. We don't sell your study data. Analytics (PostHog) covers product improvement and Sentry crash reports only. When you chat with Prof. Linnea or build cards, the text (and photos or audio you add for a course) goes through our server to the AI provider that answers. The full privacy policy is at https://bonamind.app/privacy.
 
 BUILT FOR STUDENTS WHO ACTUALLY STUDY
 
@@ -82,7 +87,7 @@ Expected rating: **PEGI 3 / ESRB E / IARC General** (everyone, no objectionable 
 ## Pricing & distribution
 
 - **Pricing:** Free
-- **In-app purchases:** Yes (BonaMind Premium subscription — Stripe backs this; Play subs are auto-mapped from Stripe via RevenueCat webhook — see `stripe-webhook.ts`).
+- **In-app purchases:** No. The Android app sells nothing; people subscribe on the website (#226).
 - **Ads:** Planned for the free tier only — Google AdMob native/rewarded placements; Premium removes ads. Gravity is an optional future integration for clearly labeled sponsored suggestions in Prof. Linnea.
 - **Target age:** 13+ (US COPPA safe-harbor)
 - **Privacy policy URL:** `https://bonamind.app/privacy`

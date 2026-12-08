@@ -20,6 +20,7 @@ import { validateEnv, logEnvValidation } from './lib/env';
 
 // Error handling
 import { ErrorBoundary, setupGlobalErrorHandler } from './components/shared/ErrorBoundary';
+import { installStaleDeployRecovery } from './lib/staleDeployRecovery';
 
 // SEO
 import { updateMetaTags, setDefaultJsonLd } from './lib/seo';
@@ -56,6 +57,13 @@ const ReactQueryDevtools =
       )
     : null;
 import { queryClient } from './lib/queryClient';
+
+// OAuth tokens leave the address bar BEFORE any telemetry initializes
+// (Sentry breadcrumbs and PostHog pageviews snapshot the location). The auth
+// client must exist first: it reads the session from the URL when created.
+import './services/database/supabase';
+import { captureAndScrubOAuthUrl } from './lib/oauthUrlHygiene';
+captureAndScrubOAuthUrl();
 
 // Initialize Sentry (no-op if DSN not configured)
 initSentry();
@@ -135,6 +143,9 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 // Set up global error handlers
 setupGlobalErrorHandler();
+
+// A tab left open across a deploy reloads itself once when an old file is gone.
+installStaleDeployRecovery();
 
 // Windows app: outside links open in the user's browser (no-op elsewhere).
 installDesktopLinkHandling();

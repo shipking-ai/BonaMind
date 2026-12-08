@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState, Suspense } from "react";
-import { Routes, Route, Navigate, useLocation, Outlet } from "react-router-dom";
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { Routes, Route, Navigate, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Deck, Card, UserProfile, UserRole } from "./types";
 import { getInitialCardState } from "./services/study/srs";
@@ -17,6 +17,7 @@ import {
   isOnline,
 } from "./services/offline/offlineStudyService";
 import { storeSubscriptionStatus, subscriptionFallback } from "./lib/offlineSubscriptionStatus";
+import { resolvePlan } from "./lib/subscriptionPlan";
 import { loadOfflineAwareData } from "./lib/offlineAwareData";
 import { getAppPreference } from "./lib/appPreferences";
 import { resetUserData } from "./services/gamification/gamificationService";
@@ -146,9 +147,8 @@ const StatusPage = React.lazy(() => import("./pages/system/StatusPage"));
 const ResetPasswordPage = React.lazy(() => import("./pages/auth/ResetPasswordPage"));
 const RestoreAccountPage = React.lazy(() => import("./pages/auth/RestoreAccountPage"));
 const CallbackPage = React.lazy(() => import("./pages/auth/CallbackPage"));
-const SchoologyCallbackPage = React.lazy(() => import("./pages/auth/SchoologyCallbackPage"));
 const NotFoundPage = React.lazy(() => import("./pages/NotFoundPage"));
-const PaymentPage = React.lazy(() => import("./components/auth/PaymentPage"));
+const SubscribeScreen = React.lazy(() => import("./components/auth/SubscribeScreen"));
 const OnboardingFlow = React.lazy(() => import("./pages/onboarding/OnboardingFlow"));
 const DownloadPage = React.lazy(() => import("./pages/DownloadPage"));
 
@@ -461,7 +461,9 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
         name: metadata.full_name || authUser.email?.split("@")[0] || "User",
         email: authUser.email || "",
         avatar: metadata.avatar_url,
-        plan: metadata.plan || "Starter",
+        // Plan: app_metadata ONLY, for the same reason as the role above.
+        // user_metadata.plan is self-set and never shown.
+        plan: resolvePlan(authUser),
         streak: typeof metadata.streak === "number" ? metadata.streak : 0,
         streakFreezes: typeof metadata.streak_freezes === "number" ? metadata.streak_freezes : 2,
         joinedDate: metadata.joined_date ? Number(metadata.joined_date) : Date.now(),
@@ -691,7 +693,8 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
         data: {
           full_name: nextProfile.name,
           avatar_url: nextProfile.avatar,
-          plan: nextProfile.plan,
+          // plan is NOT written: it is derived from app_metadata by
+          // resolvePlan, and a copy here would only be a stale label.
           role: nextProfile.role,
           streak: nextProfile.streak,
           streak_freezes: nextProfile.streakFreezes,
@@ -788,9 +791,17 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
   // nothing and upserts nothing when registration cannot succeed. Keyed on
   // the user id so a sign-out/sign-in swap never attributes a token to the
   // wrong account.
+  // Taps route through the router. useNavigate() changes identity every
+  // render here (see NativeRuntime), so it is read through a ref rather than
+  // re-binding every listener on each commit.
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
   useEffect(() => {
     if (!authChecked || !user?.id) return;
-    return initPushListeners(user.id);
+    return initPushListeners(user.id, (path) => navigateRef.current(path));
   }, [authChecked, user?.id]);
 
   /**
@@ -817,10 +828,11 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
   }, [authChecked]);
 
   /**
-   * Checkout opens in the phone's browser (Apple requires that on iOS, and
-   * Capacitor sends every outside link there), so the purchase finishes
-   * outside the app. Re-check the subscription whenever the app comes back to
-   * the foreground so a new subscriber is let in without restarting the app.
+   * Purchases finish outside the app: checkout opens in the phone's browser on
+   * iOS (Apple requires that, and Capacitor sends every outside link there), and
+   * Android users subscribe on the website. Re-check the subscription whenever
+   * the app comes back to the foreground so a new subscriber is let in without
+   * restarting the app.
    */
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !user || subscriptionStatus === "active") return;
@@ -976,9 +988,13 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
                     <Navigate to="/dashboard" replace />
                   ) : (
                     <PageTransition>
-                      <PaymentPage
+                      <SubscribeScreen
                         user={currentUser as any}
                         cancelled={window.location.search.includes("payment=cancelled")}
+                        onCheckAgain={() => {
+                          if (user) void checkSubscription(user.id, user.email || "", true);
+                        }}
+                        onSignOut={onLogout}
                       />
                     </PageTransition>
                   )
@@ -1180,14 +1196,6 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
                 element={
                   <PageTransition>
                     <CallbackPage />
-                  </PageTransition>
-                }
-              />
-              <Route
-                path="/auth/schoology/callback"
-                element={
-                  <PageTransition>
-                    <SchoologyCallbackPage />
                   </PageTransition>
                 }
               />
