@@ -28,7 +28,7 @@ import { updateMetaTags, setDefaultJsonLd } from './lib/seo';
 import { initSentry } from './services/monitoring/sentryService';
 
 // Offline support
-import { isOnline, onConnectionChange, syncOfflineData } from './services/offline/offlineStudyService';
+import { isOnline, onConnectionChange, scheduleOfflineSync, syncOfflineData } from './services/offline/offlineStudyService';
 import { getAppPreference } from './lib/appPreferences';
 
 // Data layer
@@ -145,17 +145,35 @@ setDefaultJsonLd();
 
 // Connection status monitoring
 let isCurrentlyOnline = isOnline();
+
+const syncQueuedReviews = () => {
+  if (!getAppPreference('bonamind_autoSync', true)) return;
+  syncOfflineData()
+    .then(result => {
+      if (result.synced > 0 || result.dropped > 0) {
+        console.warn(`[Sync] Synced offline items (${result.synced} succeeded, ${result.failed} failed, ${result.dropped} dropped)`);
+      }
+      // A transient failure leaves the items queued. Without this, the next
+      // attempt waited for an `online` event that never fires on a launch that
+      // already has a connection, so the queue could sit until the next reload.
+      if (result.failed > 0) scheduleOfflineSync();
+    })
+    .catch(err => {
+      console.warn('[Sync] Offline sync failed:', err);
+      scheduleOfflineSync();
+    });
+};
+
+// Reviews queued in a previous session (closed while offline) would
+// otherwise wait for an `online` event that never comes once the app is
+// opened with a connection.
+if (isCurrentlyOnline) syncQueuedReviews();
+
 onConnectionChange(
   () => {
     isCurrentlyOnline = true;
     console.warn('[Network] Connection restored');
-    const autoSync = getAppPreference('bonamind_autoSync', true);
-    if (!autoSync) return;
-    syncOfflineData().then(result => {
-      if (result.synced > 0) {
-        console.warn(`[Sync] Synced offline items (${result.synced} succeeded, ${result.failed} failed)`);
-      }
-    });
+    syncQueuedReviews();
   },
   () => {
     isCurrentlyOnline = false;
