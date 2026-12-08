@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangleIcon as AlertTriangle, RefreshCwIcon as RefreshCw, HomeIcon as Home, BugIcon as Bug } from '../icons/CustomIcons';
 import { GenericErrorArt } from '../graphics';
+import { captureError } from '../../services/monitoring/sentryService';
 import { isStaleDeployError, tryRecoverFromStaleDeploy } from '../../lib/staleDeployRecovery';
 
 interface ErrorBoundaryProps {
@@ -70,7 +71,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         timestamp: Date.now(),
       });
     }
-    const { captureError } = await import('../../services/monitoring/sentryService');
     captureError(error, { componentStack: errorInfo.componentStack });
   }
 
@@ -211,9 +211,7 @@ export function setupGlobalErrorHandler(): void {
         });
       }
     });
-    import('../../services/monitoring/sentryService').then(({ captureError }) => {
-      if (event.error) captureError(event.error, { type: 'uncaught' });
-    });
+    if (event.error) captureError(event.error, { type: 'uncaught' });
   });
 
   // Unhandled promise rejections
@@ -228,10 +226,8 @@ export function setupGlobalErrorHandler(): void {
         });
       }
     });
-    import('../../services/monitoring/sentryService').then(({ captureError }) => {
-      const err = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
-      captureError(err, { type: 'unhandled_rejection' });
-    });
+    const err = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
+    captureError(err, { type: 'unhandled_rejection' });
   });
 }
 

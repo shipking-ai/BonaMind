@@ -104,7 +104,7 @@ it('reads a fresh access token for every request', async () => {
     .mockResolvedValueOnce({ data: { session: { access_token: 'new' } } });
   const seen: string[] = [];
   const stream = tokenStream(getSession, (token: string) => (async function* () { seen.push(token); yield 'ok'; })());
-  for await (const _ of stream({ messages: [] })) { /* drain */ }
-  for await (const _ of stream({ messages: [] })) { /* drain */ }
+  for await (const chunk of stream({ messages: [] })) { expect(chunk).toBe('ok'); }
+  for await (const chunk of stream({ messages: [] })) { expect(chunk).toBe('ok'); }
   expect(seen).toEqual(['old', 'new']);
 });

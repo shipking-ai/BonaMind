@@ -128,8 +128,9 @@ jobs:
       EXPO_PUBLIC_E2E: 'true'
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       E2E_EMAIL: ${{ secrets.E2E_EMAIL_IOS }}
-      # The XCTest driver start on CI runners is flaky; give it ten minutes.
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+      # The XCTest driver start on CI runners is flaky; this runner booted
+      # 11 minutes between "Running tests" and the HTTP server once.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '1200000'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -146,14 +147,22 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Build and install on a simulator
         working-directory: mobile
+        env:
+          # DIAGNOSTIC (crash hunt): a Debug bundle logs uncaught worklet JS
+          # errors to the device log, which Release Hermes swallows. Revert
+          # to Release once the /create abort's JS error is captured.
+          # FORCE_BUNDLING: Debug otherwise loads JS from a Metro dev server,
+          # which CI doesn't run.
+          XCODE_CONFIGURATION: Debug
+          FORCE_BUNDLING: 'true'
         run: |
           npx expo prebuild --platform ios --clean --no-install && (cd ios && pod install)
-          xcodebuild -workspace ios/BonaMind.xcworkspace -scheme BonaMind -configuration Release \
+          xcodebuild -workspace ios/BonaMind.xcworkspace -scheme BonaMind -configuration $XCODE_CONFIGURATION \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build | tail -5
           DEVICE=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.values(d).flat().find(x=>/^iPhone \d+ Pro$/.test(x.name)).udid)")
           xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl install "$DEVICE" build/Build/Products/Release-iphonesimulator/BonaMind.app
+          xcrun simctl install "$DEVICE" build/Build/Products/$XCODE_CONFIGURATION-iphonesimulator/BonaMind.app
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Reseed and mint a session for the test account
         id: session
@@ -170,20 +179,18 @@ jobs:
       - name: Verify the server got exactly 5 reviews
         working-directory: mobile
         run: node e2e/verify-reviews.mjs "${{ steps.session.outputs.since }}" "${{ steps.session.outputs.user }}" 5
-      # The e2e build keeps its session in memory only (src/data/supabase.ts),
-      # so the core loop's session dies with its process and the token file
-      # was consumed on first read. The next flow is a fresh cold launch: mint
-      # a second session (no reseed, so the verified reviews stay) and plant it.
-      - name: Mint and plant a fresh session for the next launch
+      - name: Mint and plant a fresh token for the course-creation flow
         id: session2
         working-directory: mobile
+        run: node e2e/mint-session.mjs
+      - name: Replant the runtime token in the app container
         run: |
-          node e2e/mint-session.mjs
           C=$(xcrun simctl get_app_container "$DEVICE" com.bonamind.app data)
-          printf '%s' "$(grep '^rt=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)" > "$C/Documents/e2e-rt.txt"
+          mkdir -p "$C/Documents"
+          printf '%s' "${{ steps.session2.outputs.rt }}" > "$C/Documents/e2e-rt.txt"
       - name: Open the course-creation sheet (device crash guard)
         working-directory: mobile
-        run: maestro test -e APP_ID=com.bonamind.app -e RT=${{ steps.session2.outputs.rt }} --test-output-dir ../e2e-ios e2e/create-sheet.yaml
+        run: maestro test -e APP_ID=com.bonamind.app -e RT=${{ steps.session.outputs.rt }} --test-output-dir ../e2e-ios e2e/create-sheet.yaml
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: e2e-ios, path: e2e-ios, if-no-files-found: ignore }

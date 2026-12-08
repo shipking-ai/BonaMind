@@ -32,7 +32,7 @@ import {
   initRealtimeNotifications,
   destroyRealtimeNotifications,
 } from "./services/notifications/realtimeNotifications";
-import { checkReducedMotion } from "./styles/animations/awe";
+import { checkReducedMotion } from "./styles/animations/reducedMotion";
 import {
   getPageTransitionVariant,
   isMarketingRoute,

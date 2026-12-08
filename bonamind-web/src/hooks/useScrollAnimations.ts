@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { checkReducedMotion } from '../styles/animations/awe';
+import { checkReducedMotion } from '../styles/animations/reducedMotion';
 
 // Register ScrollTrigger
 try { gsap.registerPlugin(ScrollTrigger) } catch { /* intentionally ignored */ }

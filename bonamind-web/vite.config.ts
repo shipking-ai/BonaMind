@@ -1,17 +1,17 @@
 /// <reference types="vitest" />
-import * as path from 'path';
-import * as fs from 'fs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { pwaConfig } from './src/lib/pwa';
+import { pwaConfig } from './src/lib/pwa.ts';
 import { brandHtml } from './vite-plugins/brand-html.ts';
 import { noRedactedEnv } from './vite-plugins/no-redacted-env.ts';
 
 // Single source of truth for the displayed app version: package.json feeds
 // import.meta.env.APP_VERSION in every build (web, Capacitor, Tauri) so no
 // page can ship a hardcoded stale version again.
-const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as { version: string };
+const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8')) as { version: string };
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, './src'),
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
       // @bonamind/core is linked from ../packages/core (file: dependency) and
       // has its own node_modules for its tests. Resolve these from the
@@ -123,7 +123,12 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
-      chunkSizeWarningLimit: 700,
+      // vendor-webllm is intentionally large (~6 MB raw / ~2.1 MB gzip): the
+      // on-device inference engine is only fetched when a user enables local
+      // AI, and is excluded from the service-worker precache (see pwa.ts).
+      // Keep the warning limit below every other chunk so real regressions
+      // still surface.
+      chunkSizeWarningLimit: 6500,
     },
     optimizeDeps: {
       exclude: ['posthog-js'],

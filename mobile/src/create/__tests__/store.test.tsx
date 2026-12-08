@@ -1,5 +1,4 @@
 import { buildCourse, createCourse, CreateError, type CourseDraft, type CourseSource } from '@bonamind/core';
-import NetInfo from '@react-native-community/netinfo';
 import { act, render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { RESUME_DELAY_MS, useCreateStore } from '../store';
