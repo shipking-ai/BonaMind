@@ -1,0 +1,91 @@
+name: iOS SwiftUI
+
+# Builds and tests the additive SwiftUI iPhone app in ios-swift/. The React
+# Capacitor app has its own workflow (mobile-ios.yml); this one touches neither
+# the web bundle nor the native Capacitor project.
+
+on:
+  pull_request:
+    paths:
+      - 'ios-swift/**'
+      - '.github/workflows/ios-swift.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios-swift/**'
+      - '.github/workflows/ios-swift.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-swift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: ios-swift
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | tail -5
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: bash Scripts/generate.sh
+
+      - name: Pick an available iPhone simulator
+        id: simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const devices = JSON.parse(require("fs").readFileSync(0)).devices;
+            const all = Object.entries(devices)
+              .filter(([runtime]) => runtime.includes("iOS"))
+              .flatMap(([, list]) => list);
+            const phone = all.find((d) => /^iPhone 16 Pro$/.test(d.name))
+              || all.find((d) => /^iPhone 16$/.test(d.name))
+              || all.find((d) => /^iPhone \S+ Pro( Max)?$/.test(d.name))
+              || all.find((d) => d.name.startsWith("iPhone"));
+            if (!phone) { console.error("No iPhone simulator found"); process.exit(1); }
+            console.log(phone.udid);
+          ')
+          echo "Simulator: $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project BonaMind.xcodeproj \
+            -scheme BonaMind \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/xcodebuild.log | grep -E "error:|warning:|Test Suite|TEST (SUCCEEDED|FAILED)" || true
+          if ! grep -q "TEST SUCCEEDED" build/xcodebuild.log; then
+            echo "::error::xcodebuild test did not report TEST SUCCEEDED"
+            exit 1
+          fi
+
+      - name: Upload xcodebuild log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-swift-xcodebuild
+          path: ios-swift/build/xcodebuild.log
+          if-no-files-found: ignore
