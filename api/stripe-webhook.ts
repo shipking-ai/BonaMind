@@ -1,9 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Stripe from 'stripe';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 import { Resend } from 'resend';
-import { entitlementPatch, type SubscriptionStatus } from './_lib/entitlement';
-import { EMAIL_FROM, appUrl } from './_lib/origin';
+import { entitlementPatch, type SubscriptionStatus } from './_lib/entitlement.js';
+import { EMAIL_FROM, appUrl } from './_lib/origin.js';
+import { customerIdOf, findSubscriptions, grantsAccess, periodEnd } from './_lib/billing.js';
+
+// Stripe signs the exact bytes it sends, so nothing may parse the body first.
+export const config = { api: { bodyParser: false } };
 
 const json = (res: VercelResponse, status: number, body: Record<string, unknown>) => {
   res.status(status).setHeader('Content-Type', 'application/json').send(JSON.stringify(body));
@@ -161,9 +165,10 @@ const sendSubscriptionCancelledEmail = async (email: string, name: string, plan:
 };
 
 const getInvoiceSubscriptionId = (invoice: Stripe.Invoice): string | null => {
-  const subscription = (invoice as Stripe.Invoice & {
-    subscription?: string | Stripe.Subscription | null;
-  }).subscription;
+  // Newer Stripe API versions moved this under `parent`.
+  const subscription =
+    invoice.parent?.subscription_details?.subscription ??
+    (invoice as Stripe.Invoice & { subscription?: string | Stripe.Subscription | null }).subscription;
 
   if (!subscription) {
     return null;
@@ -216,6 +221,33 @@ const sendTrialEndingEmail = async (email: string, name: string, trialEndDate: s
   }
 };
 
+/**
+ * The request exactly as Stripe sent it.
+ *
+ * Express (`server.js`) hands over a Buffer. Vercel hands over parsed JSON, and
+ * turning that back into text does not reproduce the bytes Stripe signed, so
+ * there the original is read from the request stream.
+ */
+async function readRawBody(req: VercelRequest): Promise<Buffer | string> {
+  const { rawBody } = req as { rawBody?: Buffer | string };
+  if (rawBody != null) return rawBody;
+
+  let body: unknown;
+  try {
+    body = req.body;
+  } catch {
+    // Vercel parses on first access and throws on malformed JSON.
+  }
+  if (Buffer.isBuffer(body) || typeof body === 'string') return body;
+
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer | string) => chunks.push(Buffer.from(chunk)));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return json(res, 405, { error: 'Method not allowed' });
@@ -240,21 +272,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Verify webhook signature if secret is configured
   if (webhookSecret) {
     const sig = req.headers['stripe-signature'] as string;
-    // Stripe signs the EXACT request bytes — prefer a raw body when the runtime
-    // provides one (Vercel/Next-style req.rawBody, express.raw Buffer, or a raw
-    // string passthrough), and only fall back to re-serializing parsed JSON.
-    const rawBody = (req as any).rawBody != null
-      ? Buffer.isBuffer((req as any).rawBody)
-        ? (req as any).rawBody.toString('utf8')
-        : String((req as any).rawBody)
-      : Buffer.isBuffer(req.body)
-        ? req.body.toString('utf8')
-        : typeof req.body === 'string'
-          ? req.body
-          : JSON.stringify(req.body);
-
     try {
-      event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
+      event = stripe.webhooks.constructEvent(await readRawBody(req), sig, webhookSecret);
     } catch (err: any) {
       console.error('Webhook signature verification failed:', err.message);
       return json(res, 400, { error: 'Webhook signature verification failed.' });
@@ -301,152 +320,136 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return json(res, 200, { received: true, ignored: true });
   }
 
+  // Supabase reports failures in the result instead of throwing. Ignoring them
+  // answered 200 for a status that was never saved, and Stripe then had no
+  // reason to send it again. Null means the account no longer exists.
+  const loadUser = async (userId: string): Promise<User | null> => {
+    const { data, error } = await supabase.auth.admin.getUserById(userId);
+    if (error && error.status !== 404) throw new Error(`Could not load the account: ${error.message}`);
+    return data?.user ?? null;
+  };
+
+  // updateUserById REPLACES metadata wholesale, so both records are spread: a
+  // purchase must not wipe app_metadata.role or the user's display fields.
+  //
+  // app_metadata holds the authoritative entitlement (service-role only), and
+  // entitlementPatch also drops the checkout pre-arm marker. user_metadata is
+  // client-writable and only ever display data.
+  const saveStatus = async (user: User, status: string, display: Record<string, unknown>) => {
+    const { error } = await supabase.auth.admin.updateUserById(user.id, {
+      app_metadata: entitlementPatch(user.app_metadata, status as SubscriptionStatus),
+      user_metadata: { ...(user.user_metadata || {}), subscription_status: status, ...display },
+    });
+    if (error) throw new Error(`Could not save the subscription status: ${error.message}`);
+  };
+
+  // An account can hold two subscriptions. One ending must not lock out a
+  // customer who is still paying for the other.
+  const preferPaying = async (subscription: Stripe.Subscription, user: User) => {
+    if (grantsAccess(subscription)) return subscription;
+    const others = await findSubscriptions(stripe, user.id, user.email);
+    return others.find((other) => other.id !== subscription.id && grantsAccess(other)) ?? subscription;
+  };
+
+  const displayFor = (subscription: Stripe.Subscription, user: User) => ({
+    stripe_customer_id: customerIdOf(subscription),
+    stripe_subscription_id: subscription.id,
+    plan: grantsAccess(subscription) ? 'Pro' : 'Starter',
+    trial_end: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
+    // A (re)activation supersedes any dunning state.
+    ...(grantsAccess(subscription) ? { payment_failure_count: 0, last_payment_failure_at: null } : {}),
+    // The grace period is measured from this date, and without one it counts
+    // as already over.
+    ...(subscription.status === 'past_due'
+      ? { last_payment_failure_at: user.user_metadata?.last_payment_failure_at || new Date().toISOString() }
+      : {}),
+  });
+
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         const userId = session.metadata?.supabase_user_id;
+        if (!userId || !session.subscription) break;
+
+        const user = await loadUser(userId);
+        if (!user) break;
+        const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
+        await saveStatus(user, subscription.status, {
+          ...displayFor(subscription, user),
+          stripe_customer_id: session.customer as string,
+          plan: 'Pro',
+        });
+
         const customerEmail = session.customer_details?.email;
-        const customerName = session.customer_details?.name || 'User';
-        const amount = session.amount_total ? (session.amount_total / 100).toFixed(2) : '0.00';
-        const currency = session.currency?.toUpperCase() || 'USD';          if (userId && session.subscription) {
-          const sub = await stripe.subscriptions.retrieve(session.subscription as string);
-          const subscription = sub as any;
-
-          // updateUserById REPLACES metadata wholesale: spread the current
-          // record first or a purchase would wipe app_metadata.role
-          // (demoting staff) and user_metadata display fields (name,
-          // avatar, onboarding flags).
-          const { data: existingCheckout } = await supabase.auth.admin.getUserById(userId);
-          await supabase.auth.admin.updateUserById(userId, {
-            // Authoritative entitlement. app_metadata is service-role only;
-            // user_metadata below is client-writable and is display data.
-            // entitlementPatch, not a bare spread: it also drops any stale
-            // trial_armed_at left by the checkout pre-arm. A real customer who
-            // completed checkout would otherwise be expired mid-trial.
-            app_metadata: entitlementPatch(
-              existingCheckout?.user?.app_metadata,
-              subscription.status as SubscriptionStatus,
-            ),
-            user_metadata: {
-              ...(existingCheckout?.user?.user_metadata || {}),
-              stripe_customer_id: session.customer as string,
-              stripe_subscription_id: subscription.id,
-              subscription_status: subscription.status,
-              plan: 'Pro',
-              payment_failure_count: 0,
-              last_payment_failure_at: null,
-              trial_end: subscription.trial_end
-                ? new Date(subscription.trial_end * 1000).toISOString()
-                : null,
-            },
-          });
-
-          // Send payment success email
-          if (customerEmail) {
-            await sendPaymentSuccessEmail(
-              customerEmail,
-              customerName,
-              `${currency} ${amount}`,
-              session.metadata?.plan_name || 'Pro Plan',
-              subscription.current_period_end
-                ? new Date(subscription.current_period_end * 1000).toLocaleDateString()
-                : 'N/A'
-            );
-          }
+        if (customerEmail) {
+          const amount = session.amount_total ? (session.amount_total / 100).toFixed(2) : '0.00';
+          await sendPaymentSuccessEmail(
+            customerEmail,
+            session.customer_details?.name || 'User',
+            `${session.currency?.toUpperCase() || 'USD'} ${amount}`,
+            session.metadata?.plan_name || 'Pro Plan',
+            periodEnd(subscription),
+          );
         }
         break;
       }
 
       case 'customer.subscription.created':
       case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.supabase_user_id;
+        const changed = event.data.object as Stripe.Subscription;
+        const userId = changed.metadata?.supabase_user_id;
+        if (!userId) break;
 
-        if (userId) {
-          const plan = subscription.status === 'active' || subscription.status === 'trialing'
-            ? 'Pro' : 'Starter';
-
-          // Spread current metadata first — updateUserById replaces wholesale
-          // (see checkout.session.completed above for what gets wiped).
-          const { data: existingSub } = await supabase.auth.admin.getUserById(userId);
-          await supabase.auth.admin.updateUserById(userId, {
-            // Authoritative entitlement. app_metadata is service-role only;
-            // user_metadata below is client-writable and is display data.
-            app_metadata: entitlementPatch(
-              existingSub?.user?.app_metadata,
-              subscription.status as SubscriptionStatus,
-            ),
-            user_metadata: {
-              ...(existingSub?.user?.user_metadata || {}),
-              stripe_subscription_id: subscription.id,
-              subscription_status: subscription.status,
-              plan,
-              trial_end: subscription.trial_end
-                ? new Date(subscription.trial_end * 1000).toISOString()
-                : null,
-              // A (re)activation supersedes any dunning state.
-              ...(subscription.status === 'active' || subscription.status === 'trialing'
-                ? { payment_failure_count: 0, last_payment_failure_at: null }
-                : {}),
-            },
-          });
-        }
+        const user = await loadUser(userId);
+        if (!user) break;
+        // Events can arrive late or out of order, and a retried one can be days
+        // old. Save what Stripe says now, not what it said then.
+        const subscription = await preferPaying(await stripe.subscriptions.retrieve(changed.id), user);
+        await saveStatus(user, subscription.status, displayFor(subscription, user));
         break;
       }
 
       case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription & Record<string, any>;
-        const userId = subscription.metadata?.supabase_user_id;
+        const ended = event.data.object as Stripe.Subscription;
+        const userId = ended.metadata?.supabase_user_id;
+        if (!userId) break;
 
-        if (userId) {
-          // Fetch first: the merge below needs the current record, and the
-          // cancellation email needs the pre-wipe display name.
-          const { data: user } = await supabase.auth.admin.getUserById(userId);
-          await supabase.auth.admin.updateUserById(userId, {
-            // Authoritative entitlement. app_metadata is service-role only;
-            // user_metadata below is client-writable and is display data.
-            // Spread current metadata — updateUserById replaces wholesale.
-            app_metadata: entitlementPatch(user?.user?.app_metadata, 'canceled'),
-            user_metadata: {
-              ...(user?.user?.user_metadata || {}),
-              subscription_status: 'canceled',
-              plan: 'Starter',
-              trial_end: null,
-            },
-          });
+        const user = await loadUser(userId);
+        if (!user) break;
+        const remaining = await preferPaying(ended, user);
+        if (grantsAccess(remaining)) {
+          await saveStatus(user, remaining.status, displayFor(remaining, user));
+          break;
+        }
+        await saveStatus(user, 'canceled', { plan: 'Starter', trial_end: null });
 
-          // Get user email for notification
-          if (user?.user?.email) {
-            await sendSubscriptionCancelledEmail(
-              user.user.email,
-              user.user.user_metadata?.full_name || 'User',
-              'Pro Plan',
-              (subscription as any).current_period_end
-                ? new Date((subscription as any).current_period_end * 1000).toLocaleDateString()
-                : 'N/A'
-            );
-          }
+        if (user.email) {
+          await sendSubscriptionCancelledEmail(
+            user.email,
+            user.user_metadata?.full_name || 'User',
+            'Pro Plan',
+            periodEnd(ended),
+          );
         }
         break;
       }
 
       case 'customer.subscription.trial_will_end': {
-        const subscription = event.data.object as Stripe.Subscription & Record<string, any>;
+        const subscription = event.data.object as Stripe.Subscription;
         const userId = subscription.metadata?.supabase_user_id;
+        if (!userId) break;
 
-        if (userId) {
-          // Informational — no plan/status changes; the trial still ends on its own.
-          const { data: user } = await supabase.auth.admin.getUserById(userId);
-          if (user?.user?.email) {
-            await sendTrialEndingEmail(
-              user.user.email,
-              user.user.user_metadata?.full_name || 'User',
-              subscription.trial_end
-                ? new Date(subscription.trial_end * 1000).toLocaleDateString()
-                : 'soon',
-            );
-          }
+        // Informational — no plan/status changes; the trial still ends on its own.
+        const user = await loadUser(userId);
+        if (user?.email) {
+          await sendTrialEndingEmail(
+            user.email,
+            user.user_metadata?.full_name || 'User',
+            subscription.trial_end
+              ? new Date(subscription.trial_end * 1000).toLocaleDateString()
+              : 'soon',
+          );
         }
         break;
       }
@@ -454,51 +457,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'invoice.payment_succeeded': {
         const invoice = event.data.object as Stripe.Invoice;
         const subId = getInvoiceSubscriptionId(invoice);
+        if (!subId) break;
 
-        if (subId) {
-          const subscription = await stripe.subscriptions.retrieve(subId);
-          const userId = subscription.metadata?.supabase_user_id;
+        const subscription = await stripe.subscriptions.retrieve(subId);
+        const userId = subscription.metadata?.supabase_user_id;
+        if (!userId) break;
 
-          if (userId) {
-            // Fetch first for the merge below (updateUserById replaces
-            // wholesale) and reuse for the receipt email.
-            const { data: user } = await supabase.auth.admin.getUserById(userId);
-            await supabase.auth.admin.updateUserById(userId, {
-              // Authoritative entitlement. app_metadata is service-role only;
-              // user_metadata below is client-writable and is display data.
-              app_metadata: entitlementPatch(
-                user?.user?.app_metadata,
-                subscription.status as SubscriptionStatus,
-              ),
-              user_metadata: {
-                ...(user?.user?.user_metadata || {}),
-                subscription_status: subscription.status,
-                plan: 'Pro',
-                // Dunning recovery — clear the failure trail so the grace
-                // period starts fresh on any future failure.
-                payment_failure_count: 0,
-                last_payment_failure_at: null,
-              },
-            });
+        const user = await loadUser(userId);
+        if (!user) break;
+        await saveStatus(user, (await preferPaying(subscription, user)).status, {
+          plan: 'Pro',
+          // Dunning recovery — clear the failure trail so the grace
+          // period starts fresh on any future failure.
+          payment_failure_count: 0,
+          last_payment_failure_at: null,
+        });
 
-            // Get user email for notification
-            if (user?.user?.email) {
-              const amount = invoice.amount_paid ? (invoice.amount_paid / 100).toFixed(2) : '0.00';
-              const currency = invoice.currency?.toUpperCase() || 'USD';
-              await sendPaymentSuccessEmail(
-                user.user.email,
-                user.user.user_metadata?.full_name || 'User',
-                `${currency} ${amount}`,
-                'Pro Plan',
-                // next_payment_attempt is null on a *succeeded* invoice (nothing
-                // left to attempt), so it always rendered 'N/A'. The subscription
-                // was just retrieved above — its period end is the next bill date.
-                (subscription as any).current_period_end
-                  ? new Date((subscription as any).current_period_end * 1000).toLocaleDateString()
-                  : 'N/A'
-              );
-            }
-          }
+        // checkout.session.completed already sent the receipt for the first one.
+        if (user.email && invoice.billing_reason !== 'subscription_create') {
+          const amount = invoice.amount_paid ? (invoice.amount_paid / 100).toFixed(2) : '0.00';
+          await sendPaymentSuccessEmail(
+            user.email,
+            user.user_metadata?.full_name || 'User',
+            `${invoice.currency?.toUpperCase() || 'USD'} ${amount}`,
+            'Pro Plan',
+            periodEnd(subscription),
+          );
         }
         break;
       }
@@ -506,46 +490,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'invoice.payment_failed': {
         const invoice = event.data.object as Stripe.Invoice;
         const subId = getInvoiceSubscriptionId(invoice);
+        if (!subId) break;
 
-        if (subId) {
-          const subscription = await stripe.subscriptions.retrieve(subId);
-          const userId = subscription.metadata?.supabase_user_id;
+        const subscription = await stripe.subscriptions.retrieve(subId);
+        const userId = subscription.metadata?.supabase_user_id;
+        // A late or repeated event: the customer has since paid or canceled.
+        if (!userId || grantsAccess(subscription) || subscription.status === 'canceled') break;
 
-          if (userId) {
-            // Dunning: mark past_due but DO NOT downgrade yet — Stripe smart
-            // retries the card several times over the next ~2-4 weeks. The
-            // grace-period logic in handleSubscription and the daily cron
-            // decide when access actually stops.
-            const { data: currentUser } = await supabase.auth.admin.getUserById(userId);
-            const priorFailures = Number(currentUser?.user?.user_metadata?.payment_failure_count || 0);
+        const user = await loadUser(userId);
+        if (!user || grantsAccess(await preferPaying(subscription, user))) break;
+        // Dunning: record the failure but DO NOT downgrade yet — Stripe smart
+        // retries the card several times over the next ~2-4 weeks. The
+        // grace-period logic in handleSubscription and the daily cron
+        // decide when access actually stops.
+        await saveStatus(user, subscription.status, {
+          payment_failure_count: Number(user.user_metadata?.payment_failure_count || 0) + 1,
+          last_payment_failure_at: new Date().toISOString(),
+        });
 
-            await supabase.auth.admin.updateUserById(userId, {
-              // Authoritative entitlement. app_metadata is service-role only;
-              // user_metadata below is client-writable and is display data.
-              // Spread current metadata — updateUserById replaces wholesale
-              // (currentUser was already fetched above for priorFailures).
-              app_metadata: entitlementPatch(currentUser?.user?.app_metadata, 'past_due'),
-              user_metadata: {
-                ...(currentUser?.user?.user_metadata || {}),
-                subscription_status: 'past_due',
-                payment_failure_count: priorFailures + 1,
-                last_payment_failure_at: new Date().toISOString(),
-              },
-            });
-
-            // Get user email for notification
-            const { data: user } = await supabase.auth.admin.getUserById(userId);
-            if (user?.user?.email) {
-              const amount = invoice.amount_due ? (invoice.amount_due / 100).toFixed(2) : '0.00';
-              const currency = invoice.currency?.toUpperCase() || 'USD';
-              await sendPaymentFailedEmail(
-                user.user.email,
-                user.user.user_metadata?.full_name || 'User',
-                `${currency} ${amount}`,
-                new Date(invoice.created * 1000).toLocaleString()
-              );
-            }
-          }
+        if (user.email) {
+          const amount = invoice.amount_due ? (invoice.amount_due / 100).toFixed(2) : '0.00';
+          await sendPaymentFailedEmail(
+            user.email,
+            user.user_metadata?.full_name || 'User',
+            `${invoice.currency?.toUpperCase() || 'USD'} ${amount}`,
+            new Date(invoice.created * 1000).toLocaleString(),
+          );
         }
         break;
       }

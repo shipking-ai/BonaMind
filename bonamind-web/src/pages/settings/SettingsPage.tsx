@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Zap, Bell, Palette, Shield, AlertTriangle, Volume2, RefreshCw, Languages, Accessibility, Pencil, Check, X, Camera, Trash2, Upload as UploadIcon, LogOut, Sparkles } from '@/components/icons';
 import { toast } from 'sonner';
+import { getBillingPortalUrl } from '../../lib/billingPortal';
 import { useDashboardWorkspace } from '../../contexts/DashboardWorkspaceContext';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import { supabase, requireSupabase } from '../../services/database/supabase';
@@ -425,28 +426,13 @@ export default function SettingsPage() {
 
   const handleManageSubscription = useCallback(async () => {
     try {
-      // If the user already has a Stripe customer, open the billing portal
-      // so they can manage/upgrade/cancel their real subscription. Otherwise
-      // send them to the plan page to start one.
-      const { data: { session } } = await requireSupabase().auth.getSession();
-      const customerId = session?.user?.user_metadata?.stripe_customer_id as string | undefined;
-      const api = import.meta.env.VITE_API_BASE_URL || '';
-      if (customerId) {
-        const token = session?.access_token;
-        const res = await fetch(`${api}/api/stripe/portal`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ customerId }),
-        });
-        const json = await res.json().catch(() => ({}));
-        if (json.url) {
-          window.open(json.url, '_blank', 'noopener');
-          return;
-        }
-      }
-      navigate('/subscribe');
-    } catch {
-      navigate('/subscribe');
+      // Customers manage or cancel in the billing portal; everyone else goes
+      // to the plan page to start a subscription.
+      const url = await getBillingPortalUrl();
+      if (url) window.open(url, '_blank', 'noopener');
+      else navigate('/subscribe');
+    } catch (err: any) {
+      toast.error(err?.message || "Couldn't open billing. Please try again.");
     }
   }, [navigate]);
 

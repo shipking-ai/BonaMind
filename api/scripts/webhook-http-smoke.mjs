@@ -61,7 +61,7 @@ try {
     id: 'evt_test_ping_http', object: 'event', api_version: '2024-06-20',
     created: Math.floor(Date.now() / 1000), data: { object: {} },
     livemode: false, pending_webhooks: 0, request: null, type: 'ping',
-  });
+  }, null, 2); // indented, like Stripe's real payloads
   const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
 
   let r = await post(payload, header);

@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only if it predicts your recall better than the defaults
 
 ### Fixed
+- **Subscriptions** are confirmed by Stripe again, so paying customers keep
+  their access, and Settings always opens billing to change or cancel a plan
+- **Deleting an account** now also cancels its subscription, and says so when
+  something went wrong instead of reporting success
+- **Subscribing again** while a subscription is still running restores access
+  instead of starting a second one; the free trial is once per account
 - **Android app** release builds now include the Firebase config, so push
   notifications can work once the Firebase project is set up
 - **iPhone app** no longer crashes when you open "New course" to create a

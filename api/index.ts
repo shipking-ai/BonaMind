@@ -5,7 +5,8 @@ import { distributedLimiterConfigured } from './_rateLimit.js';
 import { handleAI, handleAISpeech, handleAITranscribe } from './_aiHandler.js';
 import { z } from 'zod';
 import { sendEmail as sendEmailViaResend, sendCustomEmail } from './_lib/emails.js';
-import { isEntitled, readSubscriptionStatus, isEntitledWithRoleAccess } from './_lib/entitlement.js';
+import { entitlementPatch, hasSubscribed, isEntitled, neverSubscribed, readSubscriptionStatus, isEntitledWithRoleAccess, type SubscriptionStatus } from './_lib/entitlement.js';
+import { cancelSubscriptions, customerIdOf, findSubscriptions, grantsAccess, isLive } from './_lib/billing.js';
 import { isPushConfigured, readPushConfig, sendPushToUsers } from './_lib/push.js';
 import { HISTORY_FALLBACK_START, HISTORY_MIGRATION, MAX_REVIEW_ROWS, tuneFsrs6, type ReviewRow } from './_lib/fsrsTraining.js';
 import { decodeBase64Limited, imageText, isPdf, MAX_DOCUMENT_BYTES, MAX_IMAGE_BYTES, MAX_IMAGES, pdfText, VisionError } from './_lib/extract.js';
@@ -133,7 +134,9 @@ const StripeCheckoutSchema = z.object({
 });
 
 const StripePortalSchema = z.object({
-  customerId: z.string().min(1, 'customerId is required'),
+  // Optional: sent by installed apps. Without it the server finds the
+  // caller's own subscription.
+  customerId: z.string().min(1).optional(),
 });
 
 const AdminToggleSchema = z.object({
@@ -691,6 +694,15 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
 
       const targetEmail = userData.user.email;
 
+      // Before anything is deleted: once the account is gone, nothing links
+      // the customer to a subscription that is still charging them.
+      try {
+        await cancelSubscriptions(targetUserId, targetEmail);
+      } catch (err: any) {
+        console.error('[admin/delete_user] subscription cancellation failed:', err.message);
+        return json(res, 502, { error: "Couldn't cancel this user's subscription in Stripe, so the account was not deleted. Please try again." });
+      }
+
       // Clean up user's data in public schema before deleting auth record
       try {
         await supabase.from('cards').delete().eq('user_id', targetUserId);
@@ -702,7 +714,11 @@ async function handleAdminUtility(req: VercelRequest, res: VercelResponse, supab
         console.warn('Partial cleanup during user deletion:', cleanupErr.message);
       }
 
-      await supabase.auth.admin.deleteUser(targetUserId);
+      const { error: deleteError } = await supabase.auth.admin.deleteUser(targetUserId);
+      if (deleteError) {
+        console.error('[admin/delete_user] auth deletion failed:', deleteError.message);
+        return json(res, 500, { error: "Couldn't delete this account. Please try again." });
+      }
 
       await logAuditEvent(supabase, {
         actorEmail: requestingUser.email || 'admin',
@@ -1166,7 +1182,63 @@ async function handleStripe(req: VercelRequest, res: VercelResponse, action?: st
         });
       }
 
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseAdmin = createClient(
+        process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '',
+        process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+      );
+
+      const loadAccount = async () => {
+        try {
+          return (await supabaseAdmin.auth.admin.getUserById(userId)).data.user;
+        } catch {
+          return null;
+        }
+      };
+      // Best effort: if either lookup fails, still let the customer buy.
+      const [account, previous] = await Promise.all([
+        loadAccount(),
+        findSubscriptions(stripe, userId, email).catch((err: any) => {
+          console.warn('Subscription lookup before checkout failed:', err.message);
+          return [];
+        }),
+      ]);
+
       try {
+        // Already a customer. A second checkout would charge them twice, so
+        // repair the access that sent them here, or open billing to fix a card.
+        const existing = previous.find(isLive);
+        if (existing && grantsAccess(existing)) {
+          if (account) {
+            const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+              app_metadata: entitlementPatch(account.app_metadata, existing.status as SubscriptionStatus),
+              user_metadata: {
+                ...account.user_metadata,
+                subscription_status: existing.status,
+                plan: 'Pro',
+                stripe_customer_id: customerIdOf(existing),
+                stripe_subscription_id: existing.id,
+              },
+            });
+            if (error) throw new Error(`Could not restore access: ${error.message}`);
+          }
+          return json(res, 200, {
+            alreadySubscribed: true,
+            url: `${returnOrigin(req)}/dashboard?payment=success`,
+          });
+        }
+        if (existing) {
+          const portal = await stripe.billingPortal.sessions.create({
+            customer: customerIdOf(existing),
+            return_url: `${returnOrigin(req)}/settings`,
+          });
+          return json(res, 200, { alreadySubscribed: true, url: portal.url });
+        }
+
+        // One trial per account. An abandoned checkout never started one.
+        const returning = hasSubscribed(account)
+          || previous.some((subscription) => !subscription.status.startsWith('incomplete'));
+
         const session = await stripe.checkout.sessions.create({
           mode: 'subscription',
           payment_method_collection: 'always',
@@ -1175,7 +1247,7 @@ async function handleStripe(req: VercelRequest, res: VercelResponse, action?: st
           allow_promotion_codes: true,
           line_items: [{ price: priceId, quantity: 1 }],
           subscription_data: {
-            trial_period_days: 7,
+            ...(returning ? {} : { trial_period_days: 7 }),
             metadata: { supabase_user_id: userId }
           },
           customer_email: email,
@@ -1184,43 +1256,33 @@ async function handleStripe(req: VercelRequest, res: VercelResponse, action?: st
           cancel_url: `${returnOrigin(req)}/subscribe?payment=cancelled`
         });
 
-          // Immediately mark user as trialing so they don't get stuck in a redirect loop
-          // (the webhook is async and may not have fired by the time they return from Stripe)
-          //
-          // Only for a user who is not already entitled, and stamped with
-          // trial_armed_at so the mirror can expire. Without both guards this is
-          // an unconditional grant that happens before any money moves: POST
-          // checkout, close the tab, and no Stripe subscription exists, so no
-          // webhook ever arrives to correct it. app_metadata is
-          // service-role-writable, so the user cannot re-arm it themselves —
-          // but they did not need to, the first call already did it.
-          try {
-            const { createClient } = await import('@supabase/supabase-js');
-            const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-            const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-            if (supabaseUrl && supabaseServiceKey) {
-              const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
-              const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
-              if (userData?.user && !isEntitledWithRoleAccess(userData.user)) {
-                await supabaseAdmin.auth.admin.updateUserById(userId, {
-                  // Authoritative copy — service-role only. Spread existing
-                  // app_metadata first: updateUserById replaces wholesale, and
-                  // a bare { subscription_status } would demote staff who buy
-                  // a subscription by wiping app_metadata.role.
-                  app_metadata: {
-                    ...userData.user.app_metadata,
-                    subscription_status: 'trialing',
-                    trial_armed_at: new Date().toISOString(),
-                  },
-                  user_metadata: {
-                    ...userData.user.user_metadata,
-                    subscription_status: 'trialing',
-                    plan: 'Pro',
-                  },
-                });
-              }
-            }
-          } catch (metaErr: any) {
+        // Immediately mark user as trialing so they don't get stuck in a redirect loop
+        // (the webhook is async and may not have fired by the time they return from Stripe)
+        //
+        // This happens before any money moves, so it is stamped with
+        // trial_armed_at to expire, and written only while the account has no
+        // billing status at all.
+        try {
+          if (account && neverSubscribed(account) && !returning && !isEntitledWithRoleAccess(account)) {
+            const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+              // Authoritative copy — service-role only. Spread existing
+              // app_metadata first: updateUserById replaces wholesale, and
+              // a bare { subscription_status } would demote staff who buy
+              // a subscription by wiping app_metadata.role.
+              app_metadata: {
+                ...account.app_metadata,
+                subscription_status: 'trialing',
+                trial_armed_at: new Date().toISOString(),
+              },
+              user_metadata: {
+                ...account.user_metadata,
+                subscription_status: 'trialing',
+                plan: 'Pro',
+              },
+            });
+            if (error) throw new Error(error.message);
+          }
+        } catch (metaErr: any) {
           console.warn('Failed to update user metadata after checkout:', metaErr.message);
           // Non-fatal — the webhook will eventually update it
         }
@@ -1240,30 +1302,46 @@ async function handleStripe(req: VercelRequest, res: VercelResponse, action?: st
 
       const parsed = validateBody(res, StripePortalSchema, req.body);
       if (!parsed.ok) return;
-      const { customerId } = parsed.data;
+      let { customerId } = parsed.data;
 
-      // Ownership, verified server-side against Stripe and nothing else.
-      //
-      // This used to accept a match on caller.user_metadata.stripe_customer_id
-      // and skip the Stripe lookup when it hit. That field is client-writable:
-      // the webhook writes it to user_metadata (stripe-webhook.ts) precisely
-      // because that blob is display data, so a caller could set it to any
-      // customer id with one auth.updateUser call and be handed a live billing
-      // portal for someone else's account - their invoices, addresses and tax
-      // ids, plus the ability to replace the card or cancel the subscription.
-      // user_metadata is never an authorisation input; see SECURITY.md.
-      try {
-        const customer = await stripe.customers.retrieve(customerId);
-        if (
-          customer.deleted ||
-          !('email' in customer) ||
-          customer.email?.toLowerCase() !== caller.email?.toLowerCase()
-        ) {
+      if (!customerId) {
+        // The id used to come only from the client's copy, which the webhook
+        // writes, so a customer whose webhook was missed could not cancel.
+        // findSubscriptions returns only subscriptions made for this account.
+        try {
+          const [subscription] = await findSubscriptions(stripe, caller.id, caller.email);
+          if (!subscription) {
+            return json(res, 404, { error: 'No billing account found for this login.', code: 'no_billing_account' });
+          }
+          customerId = customerIdOf(subscription);
+        } catch (err: any) {
+          console.error('Stripe subscription lookup failed:', err.message);
+          return json(res, 502, { error: "Couldn't reach billing. Please try again." });
+        }
+      } else {
+        // Ownership, verified server-side against Stripe and nothing else.
+        //
+        // This used to accept a match on caller.user_metadata.stripe_customer_id
+        // and skip the Stripe lookup when it hit. That field is client-writable:
+        // the webhook writes it to user_metadata (stripe-webhook.ts) precisely
+        // because that blob is display data, so a caller could set it to any
+        // customer id with one auth.updateUser call and be handed a live billing
+        // portal for someone else's account - their invoices, addresses and tax
+        // ids, plus the ability to replace the card or cancel the subscription.
+        // user_metadata is never an authorisation input; see SECURITY.md.
+        try {
+          const customer = await stripe.customers.retrieve(customerId);
+          if (
+            customer.deleted ||
+            !('email' in customer) ||
+            customer.email?.toLowerCase() !== caller.email?.toLowerCase()
+          ) {
+            return json(res, 403, { error: 'Forbidden' });
+          }
+        } catch {
+          // Retrieve failing must not become a way through.
           return json(res, 403, { error: 'Forbidden' });
         }
-      } catch {
-        // Retrieve failing must not become a way through.
-        return json(res, 403, { error: 'Forbidden' });
       }
 
       try {
@@ -1448,6 +1526,17 @@ async function handleAccount(req: VercelRequest, res: VercelResponse, action?: s
 
   switch (action) {
     case 'delete': {
+      // Before anything is deleted: once the account is gone, nothing links
+      // the customer to a subscription that is still charging them.
+      try {
+        await cancelSubscriptions(user.id, user.email);
+      } catch (err: any) {
+        console.error('[account/delete] subscription cancellation failed:', err.message);
+        return json(res, 502, {
+          error: "We couldn't cancel your subscription, so your account was not deleted. Please try again.",
+        });
+      }
+
       // Capture why the user left before their record is gone, so we can
       // learn from churn. Destructure defensively: a missing/malformed body
       // must not block the deletion itself.
@@ -1484,7 +1573,11 @@ async function handleAccount(req: VercelRequest, res: VercelResponse, action?: s
         }
       } catch { /* best-effort cleanup */ }
 
-      await supabase.auth.admin.deleteUser(user.id);
+      const { error: deleteError } = await supabase.auth.admin.deleteUser(user.id);
+      if (deleteError) {
+        console.error('[account/delete] auth deletion failed:', deleteError.message);
+        return json(res, 500, { error: "We couldn't finish deleting your account. Please try again." });
+      }
       return json(res, 200, { success: true });
     }
     default:

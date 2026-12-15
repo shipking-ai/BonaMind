@@ -88,6 +88,14 @@ it('shows Pro with a Manage billing button for a customer', async () => {
   expect(screen.getByRole('button', { name: 'Manage billing' })).toBeTruthy();
 });
 
+it('offers Manage billing even when the login carries no customer id', async () => {
+  pending(0);
+  authModule.__setState({ access_token: 'tok', user: { id: 'auth-1', email: 'sam@example.com' } });
+  (fetchSubscription as jest.Mock).mockResolvedValue({ subscribed: true, status: 'active', plan: 'Pro', graceEndedAt: null });
+  await renderYou();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Manage billing' })).toBeTruthy());
+});
+
 it('flags a failed payment and points to the billing portal', async () => {
   pending(0);
   authModule.__setState({
