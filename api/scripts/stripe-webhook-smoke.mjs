@@ -9,6 +9,7 @@
  * Run:  cd api && npx tsx scripts/stripe-webhook-smoke.mjs
  */
 import 'dotenv/config';
+import { Readable } from 'node:stream';
 import Stripe from 'stripe';
 import webhookHandler from '../stripe-webhook.js';
 
@@ -82,20 +83,19 @@ const check = (label, actual, expected) => {
   check('T3 ping event ignored', res.state.body, JSON.stringify({ received: true, ignored: true }));
 }
 
-// --- Test 4: valid signature + parsed-object body (re-serialized, as the
-//     express proxy would deliver it) → does constructEvent still pass? ---
+// --- Test 4: the way Vercel delivers it — parsed body, original bytes on the
+//     request stream, indented like Stripe's real payloads ---
 {
-  const payload = JSON.stringify(pingEvent());
+  const payload = JSON.stringify(pingEvent(), null, 2);
   const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
   const res = makeRes();
-  await webhookHandler(
-    { method: 'POST', headers: { 'stripe-signature': header }, body: JSON.parse(payload) },
-    res,
-  );
-  check('T4 valid sig (parsed body) accepted', res.state.status, 200);
-  if (res.state.status !== 200) {
-    console.log('    → re-serialized bodies break signature verification (express/self-hosted path)');
-  }
+  const req = Object.assign(Readable.from([Buffer.from(payload)]), {
+    method: 'POST',
+    headers: { 'stripe-signature': header },
+    body: JSON.parse(payload),
+  });
+  await webhookHandler(req, res);
+  check('T4 valid sig (Vercel request, indented body) accepted', res.state.status, 200);
 }
 
 // --- Test 5: non-POST method → 405 ---

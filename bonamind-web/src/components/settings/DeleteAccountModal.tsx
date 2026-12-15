@@ -66,7 +66,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: Props) {
         body: JSON.stringify({ reason: reasons, feedback: detail.trim() }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok && json.error) throw new Error(json.error);
+      if (!res.ok) throw new Error(json.error || 'Deletion failed. Try again.');
       onDeleted();
     } catch (e: any) {
       setError(e.message || 'Deletion failed. Try again.');
@@ -90,7 +90,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: Props) {
           <button onClick={onClose} className="text-zinc-500 hover:text-white transition-colors"><X size={18} /></button>
         </div>
         <p className="text-xs text-zinc-500 mb-5">
-          This permanently erases your decks, cards, progress, and streak. It cannot be undone.
+          This permanently erases your decks, cards, progress, and streak. Any subscription is canceled right away. It cannot be undone.
         </p>
 
         {/* Step 1 — reason */}
