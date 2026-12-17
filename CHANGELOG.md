@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.8] - 2026-12-16
+
 ### Added
 - **Windows app: Microsoft Store package** - BonaMind for Windows can now be
   published in the Microsoft Store, which installs it without the "Windows
@@ -14,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Personal review schedule** - once you have about 400 reviews, BonaMind
   fits the FSRS-6 scheduler to how you actually remember, and uses the fit
   only if it predicts your recall better than the defaults
+- **Android app** has its own study session screen
 
 ### Fixed
 - **Flashcards on the website** flip when you click them again, not only when
@@ -24,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   something went wrong instead of reporting success
 - **Subscribing again** while a subscription is still running restores access
   instead of starting a second one; the free trial is once per account
+- **Android app** tapping a notification opens the app directly, without an
+  "Open with" prompt
 - **Android app** release builds now include the Firebase config, so push
   notifications can work once the Firebase project is set up
 - **iPhone app** no longer crashes when you open "New course" to create a
