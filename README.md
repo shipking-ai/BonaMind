@@ -19,6 +19,11 @@
 
 </div>
 
+> [!IMPORTANT]
+> **BonaMind is not open source.** The code is public to read, and all rights
+> are reserved. You may not copy, modify, redistribute, or build a product
+> from any part of it without written permission. See [LICENSE](./LICENSE).
+
 An **adaptive AI learning system** — turn anything you're studying (a PDF, a video, a lecture, a topic) into a personalized course of cards, lessons, and quizzes. FSRS spaced repetition (the official `ts-fsrs`, FSRS-6) schedules your reviews; Prof. Linnea, the AI tutor, remembers what you actually struggle with — weak cards, concepts, retention, and past conversations — and teaches to those gaps. Paid through Stripe with a 7-day free trial, all in one repo.
 
 | Platform | Status |
