@@ -153,7 +153,7 @@ BonaMind-App-2/
 | Variable | Description | Where to get |
 |----------|-------------|--------------|
 | `VITE_SUPABASE_URL` | Supabase project URL | Supabase Dashboard → Settings → API |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous key | Supabase Dashboard → Settings → API |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable key, `sb_publishable_…` (a legacy anon key also works) | Supabase Dashboard → Settings → API Keys |
 
 These two are the only variables the app refuses to start without. Email,
 AI, and payments are configured server-side (see the backend table below).
@@ -185,7 +185,7 @@ None of these may be `VITE_`-prefixed — that would publish them to the browser
 | Variable | Description |
 |----------|-------------|
 | `SUPABASE_URL` | Supabase project URL (server side) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key. Writes `app_metadata`, which is what entitlement is read from |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret key, `sb_secret_…` (a legacy service_role key also works). Writes `app_metadata`, which is what entitlement is read from |
 | `STRIPE_SECRET_KEY` | Stripe secret key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `RESEND_API_KEY` | Resend API key for emails |

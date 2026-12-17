@@ -10,7 +10,7 @@
  *      classic "ghost migration" bug. The script flags it loudly but
  *      never auto-fixes (re-running a drifted file would corrupt data).
  *
- * Requires SUPABASE_DB_URL or SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
+ * Requires SUPABASE_DB_URL (Supabase Dashboard → Connect).
  *
  * Usage:
  *   node scripts/migrate-status.js
@@ -32,15 +32,11 @@ const MIGRATION_DIRS = [
 const args = process.argv.slice(2);
 const json = args.includes('--json');
 
-const DB_URL =
-  process.env.SUPABASE_DB_URL ||
-  (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
-    ? `postgresql://postgres:${encodeURIComponent(process.env.SUPABASE_SERVICE_ROLE_KEY)}@${process.env.SUPABASE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')}:5432/postgres`
-    : null);
+const DB_URL = process.env.SUPABASE_DB_URL;
 
 if (!DB_URL) {
   console.error('[BonaMind/migrate-status] Missing DB credentials.');
-  console.error('  Set SUPABASE_DB_URL=postgres://... OR both SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.');
+  console.error('  Set SUPABASE_DB_URL=postgres://... (Supabase Dashboard → Connect).');
   process.exit(2);
 }
 
