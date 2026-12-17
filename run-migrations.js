@@ -37,6 +37,13 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { supabaseAuthHeaders } = require('./bonamind-web/scripts/supabase-auth-headers.cjs');
+
+/** The same headers as curl arguments. */
+const curlAuthArgs = (key) =>
+  Object.entries(supabaseAuthHeaders(key))
+    .map(([name, value]) => `-H "${name}: ${value}"`)
+    .join(' ');
 
 const argv = process.argv.slice(2);
 const dryRun = argv.includes('--dry-run');
@@ -101,7 +108,7 @@ function readLedger() {
   if (!key || !SUPABASE_URL) return null;
   try {
     const out = execSync(
-      `curl -fsS "${SUPABASE_URL}/rest/v1/schema_migrations?select=version,sha256" -H "apikey: ${key}" -H "Authorization: Bearer ${key}"`,
+      `curl -fsS "${SUPABASE_URL}/rest/v1/schema_migrations?select=version,sha256" ${curlAuthArgs(key)}`,
       { timeout: 30000, encoding: 'utf-8' }
     );
     const rows = JSON.parse(out);
@@ -251,7 +258,7 @@ for (const entry of ALL_SQL_FILES) {
         // to apply arbitrary SQL. Without that, fall through to the CLI path.
         // For most cases this is the legacy escape hatch kept for parity with
         // the M6 runner.
-        `curl -fsS -X POST "${SUPABASE_URL}/rest/v1/rpc/exec_sql" -H "apikey: ${SERVICE_ROLE_KEY}" -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" -H "Content-Type: application/json" -d @<(jq -Rs '{sql: .}' < "${filePath}")`
+        `curl -fsS -X POST "${SUPABASE_URL}/rest/v1/rpc/exec_sql" ${curlAuthArgs(SERVICE_ROLE_KEY)} -H "Content-Type: application/json" -d @<(jq -Rs '{sql: .}' < "${filePath}")`
       : usePassword
       ? `npx supabase db query --db-url "${DB_URL}" -f "${filePath}"`
       : `npx supabase db query --linked -f "${filePath}"`;

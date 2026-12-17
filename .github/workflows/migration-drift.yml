@@ -26,6 +26,7 @@ on:
       - 'bonamind-web/scripts/migrate-status.cjs'
       - 'bonamind-web/scripts/check-migration-drift.cjs'
       - 'bonamind-web/scripts/check-remote-drift.cjs'
+      - 'bonamind-web/scripts/supabase-auth-headers.cjs'
 
 jobs:
   structural-drift:

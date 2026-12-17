@@ -262,7 +262,9 @@ export const cardService = {
             headers: {
                 'Content-Type': 'application/json',
                 'apikey': supabaseAnonKey,
-                'Authorization': `Bearer ${accessToken || supabaseAnonKey}`,
+                // Only a session token is valid here: new-format API keys are
+                // not JWTs, and Supabase rejects them as a Bearer token.
+                ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}),
                 'Prefer': 'return=representation',
             },
             body: JSON.stringify(cardsToInsert),

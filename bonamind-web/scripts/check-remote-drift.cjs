@@ -38,6 +38,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { supabaseAuthHeaders } = require('./supabase-auth-headers.cjs');
 
 const PROJECT_ROOT = path.join(__dirname, '..', '..');
 const MIGRATIONS_DIR = path.join(PROJECT_ROOT, 'supabase', 'migrations');
@@ -90,8 +91,7 @@ async function queryRemoteLedger(env) {
     res = await fetch(`${url}/rest/v1/rpc/execute_sql`, {
       method: 'POST',
       headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
+        ...supabaseAuthHeaders(key),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
