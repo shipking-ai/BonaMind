@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only if it predicts your recall better than the defaults
 
 ### Fixed
+- **Flashcards on the website** flip when you click them again, not only when
+  you press the space bar
 - **Subscriptions** are confirmed by Stripe again, so paying customers keep
   their access, and Settings always opens billing to change or cancel a plan
 - **Deleting an account** now also cancels its subscription, and says so when

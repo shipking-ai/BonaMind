@@ -971,22 +971,28 @@ export default function StudyModePage() {
 
                 The two stacked papers behind are siblings of this shell, so
                 the deck stays put and only the top card turns -- which is what
-                the gesture looks like in the hand. */}
+                the gesture looks like in the hand.
+
+                The tilt pushes the corner under the mouse behind the shell's
+                plane, so the shell must let pointer events through or it
+                swallows the click meant for the card. */}
             <div
               style={{
                 transformStyle: 'preserve-3d',
+                pointerEvents: 'none',
                 transform: `rotateY(${flipped ? 180 : 0}deg)`,
                 transition: 'transform 520ms cubic-bezier(0.2, 0.7, 0.2, 1)',
               }}
             >
             <div
               ref={cardRef}
-              className="flashcard-paper relative w-[500px] max-w-[90vw] min-h-[340px] rounded-[8px] cursor-pointer select-none overflow-hidden transition-transform duration-75 ease-out"
+              className="flashcard-paper relative w-[500px] max-w-[90vw] min-h-[340px] rounded-[8px] pointer-events-auto cursor-pointer select-none overflow-hidden transition-transform duration-75 ease-out"
               style={{
                 transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(-1.5deg)`,
                 boxShadow: '0 1px 0 0 #E8E4CC, 0 2px 0 0 #F5F0D8, 0 3px 0 0 #EDE8C8, 0 4px 6px rgba(0,0,0,0.2), 0 10px 30px rgba(0,0,0,0.35), 0 0 50px rgba(124,58,237,0.08)',
               }}
               onClick={toggleFlip}
+              data-testid="study-card"
             >
               {/* Red margin line */}
               <div aria-hidden className="absolute top-0 bottom-0" style={{ left: '44px', width: '1px', background: 'rgba(239, 68, 68, 0.28)' }} />

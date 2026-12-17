@@ -159,4 +159,22 @@ test.describe('memory sparks', () => {
     expect(pageErrors, 'no uncaught page exceptions on the deep-link route').toEqual([]);
     expect(consoleErrors, 'no app console errors on the deep-link route').toEqual([]);
   });
+
+  test('clicking anywhere on the study card reveals the answer', async ({ page }) => {
+    await gotoApp(page, `/dashboard/study/${readSeedInfo().deckId}`);
+    const card = page.getByTestId('study-card');
+    await expect(card.getByText('Tap to reveal')).toBeVisible({ timeout: 20_000 });
+    const box = (await card.boundingBox())!;
+
+    // Off-centre on purpose: the card tilts away from the mouse, and only its
+    // exact centre stayed clickable when the flip wrapper took the clicks.
+    for (const [x, y] of [[0.25, 0.25], [0.75, 0.75]]) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 5 });
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect(card.getByText('Answer', { exact: true })).toBeVisible();
+      await page.keyboard.press('Space');
+      await expect(card.getByText('Tap to reveal')).toBeVisible();
+    }
+  });
 });
