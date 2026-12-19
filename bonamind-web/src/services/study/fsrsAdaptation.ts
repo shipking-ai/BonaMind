@@ -208,13 +208,21 @@ export async function fetchUserFsrsStats(userId: string) {
   // correct_answers — so every account read 0 reviews, never reached
   // FSRS_TUNING_GATE, and personalization never ran. card_reviews also
   // counts Quick Review, sparks and watch grades, which write no session.
-  const [reviewsRes, cardsRes] = await Promise.all([
-    supabase
+  // Count server-side instead of fetching rows: PostgREST caps a response at
+  // 1000 rows, so the old `.limit(5000)` still returned only the first 1000
+  // and undercounted anyone with a busy review history. `head: true`
+  // transfers no rows and returns the exact count.
+  const reviewScope = () =>
+    supabase!
       .from('card_reviews')
-      .select('rating')
+      .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
       .gte('reviewed_at', since30)
-      .limit(5000),
+      .not('rating', 'is', null);
+
+  const [reviewsRes, correctRes, cardsRes] = await Promise.all([
+    reviewScope(),
+    reviewScope().gt('rating', 0),
     supabase
       .from('cards')
       .select('lapses, repetition, last_reviewed')
@@ -222,7 +230,8 @@ export async function fetchUserFsrsStats(userId: string) {
       .limit(500),
   ]);
 
-  const { reviewed, correct } = countReviews((reviewsRes.data ?? []) as Array<{ rating?: number | null }>);
+  const reviewed = reviewsRes.count ?? 0;
+  const correct = correctRes.count ?? 0;
 
   // Lapses column may be absent on older schemas — fall back to zero.
   // Uses the same exported sumCardLapses helper the regression tests pin

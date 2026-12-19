@@ -3,6 +3,9 @@
 
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { checkReducedMotion } from './reducedMotion';
+
+export { checkReducedMotion };
 
 // Register GSAP plugins
 try { gsap.registerPlugin(ScrollTrigger) } catch { /* intentionally ignored */ }
@@ -250,11 +253,8 @@ export const monitorPerformance = () => {
   return observer;
 };
 
-// Reduced motion detection
-export const checkReducedMotion = () => {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-};
+// Reduced motion detection lives in ./reducedMotion so importing the check
+// does not pull GSAP into the entry chunk.
 
 // Initialize elite animation system
 export const initializeAweSystem = () => {
