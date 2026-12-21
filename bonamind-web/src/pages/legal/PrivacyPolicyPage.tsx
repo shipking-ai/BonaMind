@@ -152,6 +152,11 @@ const sections = [
                 <td className="py-2 pr-4">Email Delivery</td>
                 <td className="py-2">Email address, transactional data</td>
               </tr>
+              <tr className="border-b border-[#2A2A3A]/50">
+                <td className="py-2 pr-4 text-[#F0EFFE]">Schoology (only if you connect it)</td>
+                <td className="py-2 pr-4">Course import</td>
+                <td className="py-2">We read your course list and, when you import a course, its assignments, pages and file names. We keep a Schoology sign-in token until you disconnect or delete your account</td>
+              </tr>
               <tr>
                 <td className="py-2 pr-4 text-[#F0EFFE]">Vercel</td>
                 <td className="py-2 pr-4">Hosting</td>

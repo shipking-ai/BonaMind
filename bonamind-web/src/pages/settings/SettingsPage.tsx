@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Zap, Bell, Palette, Shield, AlertTriangle, Volume2, RefreshCw, Languages, Accessibility, Pencil, Check, X, Camera, Trash2, Upload as UploadIcon, LogOut, Sparkles } from '@/components/icons';
+import { BookOpen, Zap, Bell, Palette, Shield, AlertTriangle, Volume2, RefreshCw, Languages, Accessibility, Pencil, Check, X, Camera, Trash2, Upload as UploadIcon, LogOut, Sparkles, GraduationCap } from '@/components/icons';
 import { toast } from 'sonner';
 import { getBillingPortalUrl } from '../../lib/billingPortal';
 import { useDashboardWorkspace } from '../../contexts/DashboardWorkspaceContext';
@@ -41,6 +41,7 @@ import type { UserProfile } from '../../types';
 import { deleteAllRemoteSessions } from '../../services/chatSessionService';
 import { DesktopSettingsSection } from '../../desktop/DesktopSettingsSection';
 import { isAndroidApp } from '../../lib/platform';
+import { useSchoologyAvailable } from '../../hooks/useSchoologyAvailable';
 
 type MfaStep =
   | { step: 'idle' }
@@ -251,6 +252,24 @@ const Select = ({ value, onChange, options }: { value: string; onChange: (v: str
     {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
   </select>
 );
+
+/** Shown once the server has Schoology keys; the import itself lives on its own page. */
+function SchoologySettingsCard() {
+  const navigate = useNavigate();
+  if (!useSchoologyAvailable()) return null;
+  return (
+    <div className="bg-[#111118] border border-[#2A2A3A] rounded-xl p-6">
+      <SectionHeader icon={GraduationCap} title="Schoology" subtitle="Turn your Schoology courses into cards." />
+      <button
+        type="button"
+        onClick={() => navigate('/dashboard/schoology')}
+        className="rounded-lg border border-[#2A2A3A] px-3 py-2 text-xs text-[#F0EFFE] hover:bg-[#1A1A24]"
+      >
+        Open Schoology
+      </button>
+    </div>
+  );
+}
 
 function SectionHeader({ icon: Icon, title, subtitle }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; subtitle: string }) {
   return (
@@ -668,6 +687,8 @@ export default function SettingsPage() {
             </SettingRow>
           </div>
         </div>
+
+        <SchoologySettingsCard />
 
         {/* Notifications */}
         <div className="bg-[#111118] border border-[#2A2A3A] rounded-xl p-6">

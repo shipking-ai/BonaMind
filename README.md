@@ -210,6 +210,8 @@ None of these may be `VITE_`-prefixed — that would publish them to the browser
 | `OPENROUTER_API_KEY` | Fourth. Any one key is enough; the endpoint only 503s when all are unset |
 | `GOOGLE_SEARCH_API_KEY` | Programmable Search, for grounded answers |
 | `GOOGLE_SEARCH_ENGINE_ID` | Programmable Search engine id |
+| `SCHOOLOGY_CONSUMER_KEY` | Schoology import. Without it and the secret, Schoology stays hidden in the app |
+| `SCHOOLOGY_CONSUMER_SECRET` | Schoology app secret |
 | `UPSTASH_REDIS_REST_URL` | Distributed rate limiting. Without it the limiter falls back to per-instance memory, which does not hold across serverless invocations |
 | `UPSTASH_REDIS_REST_TOKEN` | Upstash token |
 | `CRON_SECRET` | Authenticates scheduled jobs (dunning). Unset means those endpoints reject every call |
