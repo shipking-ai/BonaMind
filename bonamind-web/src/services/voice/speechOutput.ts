@@ -26,6 +26,7 @@ import { getAppPreference } from '../../lib/appPreferences';
 import { BonaSpeech, hasNativeSpeech } from '../../lib/bonaSpeech';
 import { loadVoices } from './speechEngine';
 import { isAiVoice, playAiVoice, stopAiVoice } from './aiVoice';
+import { speakableText } from './speakableText';
 
 export const VOICE_PREF_KEY = 'bonamind_ttsVoice';
 export const VOICE_AUTO = 'auto';
@@ -224,9 +225,12 @@ function speakWeb(
  * only advance on a natural finish.
  */
 export async function speak(text: string, options: SpeakOptions = {}): Promise<{ interrupted: boolean }> {
-  const cleaned = text.replace(/\s+/g, ' ').trim();
+  const cleaned = speakableText(text ?? '');
+  // Whatever is playing belongs to something no longer on screen. Without
+  // this the old AI clip keeps talking over (or instead of) the new text.
+  stopSpeaking();
   if (!cleaned) return { interrupted: false };
-  const mine = ++generation;
+  const mine = generation;
   const lang = options.lang ?? 'en-US';
   const choice = options.voice ?? getAppPreference<string>(VOICE_PREF_KEY, DEFAULT_VOICE);
   if (isAiVoice(choice)) {
