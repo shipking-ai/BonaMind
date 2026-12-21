@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
+import { splitFollowUps } from '@bonamind/core';
 import { bonaAiClient } from '../services/api/bonaAiService';
 import { buildSystemPrompt, type ChatMode } from '../lib/chat-prompts';
 import type { ConceptWeakness } from '../lib/conceptModel';
@@ -20,6 +21,10 @@ export interface Message {
     correctIndex: number;
     userAnswer?: number;
   };
+  /** What Prof. Linnea suggests the student could say next. */
+  followUps?: string[];
+  /** The request failed, so `content` is an error message rather than an answer. */
+  failed?: boolean;
   timestamp: Date;
 }
 
@@ -142,16 +147,20 @@ export function useAIChat(initialContext: ChatContext) {
       for await (const chunk of stream) {
         fullContent += chunk;
         setMessages(prev => prev.map(m =>
-          m.id === assistantId ? { ...m, rawContent: fullContent, content: fullContent } : m
+          m.id === assistantId
+            ? { ...m, rawContent: fullContent, content: splitFollowUps(fullContent).text }
+            : m
         ));
       }
 
+      const { text, followUps } = splitFollowUps(fullContent);
+
       // Parse save_card JSON
-      const saveMatch = fullContent.match(SAVE_CARD_REGEX);
-      const cleanContent = stripJsonFromContent(fullContent);
+      const saveMatch = text.match(SAVE_CARD_REGEX);
+      const cleanContent = stripJsonFromContent(text);
 
       // Try to parse quiz block from content
-      const quizBlock = parseQuizBlock(fullContent);
+      const quizBlock = parseQuizBlock(text);
 
       setMessages(prev => prev.map(m => {
         if (m.id !== assistantId) return m;
@@ -159,6 +168,7 @@ export function useAIChat(initialContext: ChatContext) {
           ...m,
           content: cleanContent,
           rawContent: fullContent,
+          followUps,
           hasSaveCard: !!saveMatch,
           saveCardData: saveMatch ? { term: saveMatch[1], definition: saveMatch[2] } : undefined,
           quizBlock: quizBlock && !saveMatch ? quizBlock : undefined,
@@ -167,7 +177,7 @@ export function useAIChat(initialContext: ChatContext) {
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'AI request failed';
       setMessages(prev => prev.map(m =>
-        m.id === assistantId ? { ...m, content: errorMsg, rawContent: errorMsg } : m
+        m.id === assistantId ? { ...m, content: errorMsg, rawContent: errorMsg, failed: true } : m
       ));
     } finally {
       setIsStreaming(false);
