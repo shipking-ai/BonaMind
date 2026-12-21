@@ -4,6 +4,7 @@ import { bonaAiClient } from '../services/api/bonaAiService';
 import { buildSystemPrompt, type ChatMode } from '../lib/chat-prompts';
 import type { ConceptWeakness } from '../lib/conceptModel';
 import { getStoredPersonality, type ProfLinneaPersonality } from '../lib/profLinneaPersonality';
+import { parseQuizBlock, parseSaveCards, type ProposedCard, type QuizBlock } from '../lib/chatReplyParser';
 
 export type { ChatMode };
 export type { ProfLinneaPersonality };
@@ -14,13 +15,11 @@ export interface Message {
   content: string;
   rawContent: string;
   hasSaveCard: boolean;
-  saveCardData?: { term: string; definition: string };
-  quizBlock?: {
-    question: string;
-    options: string[];
-    correctIndex: number;
-    userAnswer?: number;
-  };
+  /** Every flashcard Prof. Linnea proposed in this reply (up to 3). */
+  saveCards?: ProposedCard[];
+  /** The one card of chats saved before `saveCards`. Read through `proposedCards()`. */
+  saveCardData?: ProposedCard;
+  quizBlock?: QuizBlock;
   /** What Prof. Linnea suggests the student could say next. */
   followUps?: string[];
   /** The request failed, so `content` is an error message rather than an answer. */
@@ -49,46 +48,6 @@ export interface ChatContext {
   conceptWeaknesses?: ConceptWeakness[];
   /** Compact summary of the most recent prior session (cross-session memory). */
   priorConversations?: string;
-}
-
-const SAVE_CARD_REGEX = /\{"save_card"\s*:\s*true\s*,\s*"term"\s*:\s*"([^"]+)"\s*,\s*"definition"\s*:\s*"([^"]+)"\s*\}/;
-
-function parseQuizBlock(content: string): Message['quizBlock'] | undefined {
-  const lines = content.split('\n');
-  let questionLine = -1;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (line.match(/^[A-Z]\.\s/) || line.match(/^\d+\.\s/)) {
-      if (questionLine === -1) questionLine = i - 1;
-    }
-  }
-
-  if (questionLine === -1) return undefined;
-
-  const question = lines[questionLine].replace(/^Q\d*:?\s*/i, '').trim();
-  const options: string[] = [];
-  let correctIndex = 0;
-
-  for (let i = questionLine + 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    const match = line.match(/^([A-D])[.)]\s*(.+)/);
-    if (match) {
-      const idx = match[1].charCodeAt(0) - 65;
-      options.push(match[2].trim());
-      if (line.includes('**') || line.includes('✓') || line.includes('(correct)')) {
-        correctIndex = idx;
-      }
-    }
-  }
-
-  if (options.length < 2) return undefined;
-
-  return { question, options, correctIndex };
-}
-
-function stripJsonFromContent(content: string): string {
-  return content.replace(SAVE_CARD_REGEX, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 let messageIdCounter = 0;
@@ -148,30 +107,29 @@ export function useAIChat(initialContext: ChatContext) {
         fullContent += chunk;
         setMessages(prev => prev.map(m =>
           m.id === assistantId
-            ? { ...m, rawContent: fullContent, content: splitFollowUps(fullContent).text }
+            ? { ...m, rawContent: fullContent, content: parseSaveCards(splitFollowUps(fullContent).text).text }
             : m
         ));
       }
 
       const { text, followUps } = splitFollowUps(fullContent);
 
-      // Parse save_card JSON
-      const saveMatch = text.match(SAVE_CARD_REGEX);
-      const cleanContent = stripJsonFromContent(text);
-
-      // Try to parse quiz block from content
-      const quizBlock = parseQuizBlock(text);
+      const { text: withoutCards, cards } = parseSaveCards(text);
+      // A reply that proposes cards is not a quiz.
+      const quiz = cards.length ? undefined : parseQuizBlock(withoutCards);
 
       setMessages(prev => prev.map(m => {
         if (m.id !== assistantId) return m;
         return {
           ...m,
-          content: cleanContent,
+          content: quiz ? quiz.text : withoutCards,
           rawContent: fullContent,
           followUps,
-          hasSaveCard: !!saveMatch,
-          saveCardData: saveMatch ? { term: saveMatch[1], definition: saveMatch[2] } : undefined,
-          quizBlock: quizBlock && !saveMatch ? quizBlock : undefined,
+          hasSaveCard: cards.length > 0,
+          saveCards: cards.length ? cards : undefined,
+          quizBlock: quiz
+            ? { question: quiz.question, options: quiz.options, correctIndex: quiz.correctIndex }
+            : undefined,
         };
       }));
     } catch (err) {
@@ -183,17 +141,6 @@ export function useAIChat(initialContext: ChatContext) {
       setIsStreaming(false);
     }
   }, [context, mode, messages, isStreaming]);
-
-  const saveCard = useCallback(async (messageId: string) => {
-    const msg = messages.find(m => m.id === messageId);
-    if (!msg?.saveCardData) return;
-
-    // Dynamically import to avoid circular deps
-    const { useDashboardWorkspace: _useDashboardWorkspace } = await import('../contexts/DashboardWorkspaceContext');
-    // Note: This must be called from a component that has the provider.
-    // The actual save is handled by the component via addCardsToDeck.
-    // This hook just exposes the data.
-  }, [messages]);
 
   const answerQuiz = useCallback((messageId: string, answerIndex: number) => {
     setMessages(prev => {
@@ -246,7 +193,6 @@ export function useAIChat(initialContext: ChatContext) {
     isStreaming,
     sendMessage,
     abort,
-    saveCard,
     answerQuiz,
     clearMessages,
     loadMessages,

@@ -62,7 +62,6 @@ export default function IOSChatDemo() {
       onSendPrompt={() => {}}
       onAbort={() => {}}
       onNewChat={() => {}}
-      onSaveCard={() => {}}
       onAnswerQuiz={() => {}}
       onMakeCard={async () => true}
       decks={[

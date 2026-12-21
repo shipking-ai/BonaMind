@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { User } from '@/components/icons';
 import type { Message } from '../../hooks/useAIChat';
+import { proposedCards } from '../../lib/chatReplyParser';
 import QuizBlock from './QuizBlock';
 import TypingIndicator from './TypingIndicator';
 import MessageActions from './MessageActions';
@@ -10,7 +11,8 @@ import ProfLinnea from './ProfLinnea';
 interface Props {
   message: Message;
   isStreaming: boolean;
-  onSaveCard: (messageId: string, term: string, definition: string) => void;
+  /** Saves one proposed card; resolves true once it is in the deck. */
+  onSaveCard: (messageId: string, term: string, definition: string) => Promise<boolean> | boolean | void;
   onAnswerQuiz: (messageId: string, answerIndex: number) => void;
   /** Optional: regenerate the message (AIChatPage wires this up; panels
    *  leave it undefined to disable the button). */
@@ -160,12 +162,14 @@ export default function ChatMessage({
   onRegenerate,
   onFeedback,
 }: Props) {
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<number[]>([]);
+  const cards = useMemo(() => proposedCards(message), [message]);
 
-  const handleSave = () => {
-    if (message.saveCardData) {
-      onSaveCard(message.id, message.saveCardData.term, message.saveCardData.definition);
-      setSaved(true);
+  const handleSave = async (index: number) => {
+    const card = cards[index];
+    if (!card || saved.includes(index)) return;
+    if ((await onSaveCard(message.id, card.term, card.definition)) !== false) {
+      setSaved((s) => (s.includes(index) ? s : [...s, index]));
     }
   };
   const handleRegenerate = () => onRegenerate?.(message.id);
@@ -243,7 +247,7 @@ export default function ChatMessage({
           {message.content && !isStreaming && message.role === 'assistant' && (
             <MessageActions
               copyText={message.content}
-              hasSaveCard={!!message.hasSaveCard}
+              saveCards={cards.map((c) => c.term)}
               saved={saved}
               onSaveCard={handleSave}
               onRegenerate={onRegenerate ? handleRegenerate : undefined}

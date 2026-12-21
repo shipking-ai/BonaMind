@@ -1,13 +1,15 @@
 interface Props {
   question: string;
   options: string[];
-  correctIndex: number;
+  /** Unknown until Prof. Linnea grades the answer in her next reply. */
+  correctIndex?: number;
   userAnswer?: number;
   onAnswer: (index: number) => void;
 }
 
 export default function QuizBlock({ question, options, correctIndex, userAnswer, onAnswer }: Props) {
   const isLocked = userAnswer !== undefined;
+  const known = correctIndex !== undefined;
 
   function getOptionClass(index: number): string {
     const base = 'w-full text-left text-sm px-4 py-2.5 rounded-lg border transition-colors duration-150 ';
@@ -16,6 +18,11 @@ export default function QuizBlock({ question, options, correctIndex, userAnswer,
       return base + 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-purple-600 hover:bg-zinc-700 cursor-pointer';
     }
 
+    if (!known) {
+      return index === userAnswer
+        ? base + 'border-purple-600 bg-zinc-800 text-zinc-100 cursor-default'
+        : base + 'border-zinc-800 bg-zinc-900 text-zinc-600 cursor-default';
+    }
     if (index === userAnswer && index === correctIndex) {
       return base + 'border-green-600 bg-green-950 text-green-300 cursor-default';
     }
@@ -44,7 +51,10 @@ export default function QuizBlock({ question, options, correctIndex, userAnswer,
           </button>
         ))}
       </div>
-      {isLocked && (
+      {isLocked && !known && (
+        <p className="text-xs mt-2 text-zinc-400">Answer sent. Prof. Linnea will check it.</p>
+      )}
+      {isLocked && known && (
         <p className={`text-xs mt-2 ${userAnswer === correctIndex ? 'text-green-400' : 'text-red-400'}`}>
           {userAnswer === correctIndex
             ? 'Correct'
