@@ -15,8 +15,8 @@ export function MobileWebBottomNav() {
   const location = useLocation();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden safe-area-bottom" aria-label="Mobile navigation">
-      <div className="flex items-center justify-around h-16 bg-[#0A0A0F]/95 backdrop-blur-xl border-t border-[#2A2A3A]/50">
+    <nav className="web-bottom-nav fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#0A0A0F]/95 backdrop-blur-xl border-t border-[#2A2A3A]/50 safe-pb" aria-label="Mobile navigation">
+      <div className="flex items-center justify-around h-16 safe-gutter [--gutter:0px]">
         {NAV_ITEMS.map((item) => {
           const isActive = location.pathname === item.path || 
             (item.path !== '/dashboard' && location.pathname.startsWith(item.path));
@@ -24,7 +24,7 @@ export function MobileWebBottomNav() {
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
-              className={`flex flex-col items-center gap-0.5 p-2 min-w-[48px] transition-colors ${
+              className={`flex flex-col items-center gap-0.5 px-1 py-2 min-w-[48px] transition-colors ${
                 isActive ? 'text-[#8B5CF6]' : 'text-[#7A7A96] hover:text-[#F0EFFE]'
               }`}
               aria-label={item.label}

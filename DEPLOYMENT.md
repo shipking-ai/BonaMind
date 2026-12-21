@@ -218,14 +218,14 @@ README.md has the full tables. The short version:
 | Variable | Description | Where to get |
 |----------|-------------|--------------|
 | `VITE_SUPABASE_URL` | Supabase project URL (required) | Supabase Dashboard → API |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anon key (required) | Supabase Dashboard → API |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable key, `sb_publishable_…` (required; a legacy anon key also works) | Supabase Dashboard → Settings → API Keys |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe for payments | Stripe Dashboard |
 | `VITE_POSTHOG_KEY` | PostHog analytics | PostHog project settings |
 
 ### Server (Vercel only — never `VITE_`-prefixed)
 | Variable | Description |
 |----------|-------------|
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase access |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase access. The key is a secret key, `sb_secret_…` (a legacy service_role key also works) |
 | `GROQ_API_KEY` | First AI provider (console.groq.com). `CEREBRAS_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY` are failover providers; any one key is enough |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Transactional email |

@@ -166,7 +166,7 @@ const ScrollTopButton = () => {
       {visible && (
         <motion.button
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="fixed bottom-32 md:bottom-10 right-10 w-16 h-16 border border-border bg-background/80 text-muted-foreground flex items-center justify-center hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all z-50 group backdrop-blur-xl rounded-[20px] shadow-2xl"
+          className="fixed bottom-6 right-[max(1rem,env(safe-area-inset-right,0px))] h-12 w-12 sm:bottom-10 sm:right-[max(2.5rem,env(safe-area-inset-right,0px))] sm:h-16 sm:w-16 border border-border bg-background/80 text-muted-foreground flex items-center justify-center hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all z-50 group backdrop-blur-xl rounded-[20px] shadow-2xl"
           initial={{ opacity: 0, scale: 0.8, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.8, y: 20 }}
@@ -898,7 +898,7 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
           test for the Android shell, so gating it on a session check makes a
           layout assertion depend on network timing for no reason. */}
       {!authChecked && !isVisualHarness ? null : (
-    <div className="min-h-screen bg-background text-foreground font-body selection:bg-primary selection:text-primary-foreground">
+    <div className={`${isNativeShell ? "min-h-screen" : "app-frame"} bg-background text-foreground font-body selection:bg-primary selection:text-primary-foreground`}>
       <CustomCursor />
       <NativeRuntime />
       <BiometricGate />
@@ -906,6 +906,14 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
       <AnnouncerMount />
       <Toaster
         position="bottom-right"
+        // Clear of the tab bar and the home bar.
+        offset={{
+          bottom: "calc(var(--bottom-bar) + env(safe-area-inset-bottom, 0px) + 1.5rem)",
+        }}
+        mobileOffset={{
+          top: "calc(env(safe-area-inset-top, 0px) + 1rem)",
+          bottom: "calc(var(--bottom-bar) + env(safe-area-inset-bottom, 0px) + 1rem)",
+        }}
         toastOptions={{
           style: {
             background: "#111118",

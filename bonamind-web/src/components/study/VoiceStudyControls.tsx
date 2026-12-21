@@ -154,7 +154,7 @@ export function VoiceStudyControls({
         }
       />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {/* Hands-Free Mode */}
         <button
           onClick={toggleHandsFree}

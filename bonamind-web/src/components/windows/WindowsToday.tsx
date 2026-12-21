@@ -72,7 +72,7 @@ export function WindowsToday() {
         {courses.length > 0 && (
           <table className="win-table" style={{ marginTop: 24 }}>
             <thead>
-              <tr><th>Course</th><th className="num">Due</th><th className="num">Cards</th><th>Last studied</th></tr>
+              <tr><th>Course</th><th className="num">Due</th><th className="num">Cards</th><th className="win-when">Last studied</th></tr>
             </thead>
             <tbody>
               {courses.slice(0, SHOWN_COURSES).map((r) => (
@@ -84,7 +84,7 @@ export function WindowsToday() {
                   </td>
                   <td className="num">{r.due}</td>
                   <td className="num">{r.cards}</td>
-                  <td className="win-muted">{r.lastStudied ? studiedLabel(r.lastStudied, now) : 'Never'}</td>
+                  <td className="win-muted win-when">{r.lastStudied ? studiedLabel(r.lastStudied, now) : 'Never'}</td>
                 </tr>
               ))}
             </tbody>

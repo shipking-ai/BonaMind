@@ -149,11 +149,11 @@ const Navbar = () => {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 safe-pt transition-all duration-300 ${
         scrolled ? "bg-[#0A0A0F]/80 backdrop-blur-xl border-b border-[#2A2A3A]/50" : "bg-transparent"
       }`}
     >
-      <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+      <div className="max-w-6xl mx-auto safe-gutter sm:[--gutter:1.5rem] h-14 flex items-center justify-between">
         <span className="flex items-center gap-2 text-[#F0EFFE] text-sm font-medium tracking-tight font-script">
           <div className="w-5 h-5 rounded flex items-center justify-center">
             <img src="/favicons,logos/favicon-32.png" alt="BonaMind" className="h-full w-full object-contain" />
@@ -286,7 +286,7 @@ export default function ModernLandingPage() {
           </HeroBlobParallax>
         </div>
 
-        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center relative z-10">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 items-center relative z-10">
           <motion.div style={{ y: heroY, opacity: heroOpacity }}>
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -465,7 +465,7 @@ export default function ModernLandingPage() {
 
       {/* Forgetting Curve — 2-column */}
       <section className="py-20 px-6 border-t border-[#2A2A3A]/30">
-        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-12 items-center">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -518,7 +518,7 @@ export default function ModernLandingPage() {
             <p className="text-[#7A7A96] text-xs">No fluff. Just the tools that move the needle.</p>
           </motion.div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <FeatureCard index={0} icon={<FileText className="w-5 h-5" />} title="Anything → a course" desc="Drop in a PDF, a YouTube video, or a topic. BonaMind builds the cards, lessons, and quizzes around it." />
             <FeatureCard index={1} icon={<BrainCircuit className="w-5 h-5" />} title="A tutor that remembers you" desc="Prof. Linnea tracks every review and anchors explanations on what you actually forget — not generic textbook advice." />
             <FeatureCard index={2} icon={<Headphones className="w-5 h-5" />} title="Study hands-free" desc="BonaMind speaks each question aloud, listens to your answer, and grades it. Perfect for commutes and chores." />
@@ -592,14 +592,15 @@ export default function ModernLandingPage() {
               transition={{ duration: 0.5, delay: 0.1, ease: [0.23, 1, 0.32, 1] }}
               className="relative"
             >
+              {/* Outside the border, which clips to its rounded corners. */}
+              <div className="absolute -top-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap px-3 py-0.5 bg-[#7C3AED] text-white text-[10px] font-medium rounded-full animate-pulse">
+                Most Popular
+              </div>
               <ShineBorder shineColor="rgba(124, 58, 237, 0.6)" duration={3}>
                 <div className="p-6">
                   <div className="absolute -top-20 -right-20 w-40 h-40 rounded-full opacity-[0.12]"
                     style={{ background: "radial-gradient(circle, #7C3AED 0%, #3B82F6 50%, transparent 70%)", filter: "blur(40px)" }}
                   />
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[#7C3AED] text-white text-[10px] font-medium rounded-full animate-pulse">
-                    Most Popular
-                  </div>
                   <h3 className="text-[#F0EFFE] text-sm font-medium mb-1">Pro</h3>
                   <div className="flex items-baseline gap-1 mb-1">
                     <span className="text-2xl font-semibold text-[#F0EFFE]">$7.99</span>
@@ -628,7 +629,7 @@ export default function ModernLandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#2A2A3A]/30 py-12 px-6">
+      <footer className="border-t border-[#2A2A3A]/30 pt-12 pb-28 px-6">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-6 h-6 rounded-md flex items-center justify-center">

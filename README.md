@@ -6,8 +6,8 @@
 
 <div align="center">
 
-[![CI](https://img.shields.io/github/actions/workflow/status/shipking-ai/BonaMind-App-2/ci.yml?branch=main&style=flat-square)](https://github.com/shipking-ai/BonaMind-App-2/actions/workflows/ci.yml)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8b?style=flat-square)](https://github.com/shipking-ai/BonaMind-App-2/network/dependencies)
+[![CI](https://img.shields.io/github/actions/workflow/status/shipking-ai/BonaMind/ci.yml?branch=main&style=flat-square)](https://github.com/shipking-ai/BonaMind/actions/workflows/ci.yml)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8b?style=flat-square)](https://github.com/shipking-ai/BonaMind/network/dependencies)
 [![Code style: Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4?style=flat-square)](https://github.com/prettier/prettier)
 [![TypeScript: strict](https://img.shields.io/badge/typescript-strict-blue?style=flat-square)](https://www.typescriptlang.org)
 [![License: Proprietary](https://img.shields.io/badge/license-proprietary-orange?style=flat-square)](#license)
@@ -19,22 +19,31 @@
 
 </div>
 
-An **adaptive AI learning system** — turn anything you're studying (a PDF, a video, a lecture, a topic) into a personalized course of cards, lessons, and quizzes. FSRS spaced repetition (the official `ts-fsrs`, FSRS-6) schedules your reviews; Prof. Linnea, the AI tutor, remembers what you actually struggle with — weak cards, concepts, retention, and past conversations — and teaches to those gaps. Freemium via Stripe, all in one repo.
+> [!IMPORTANT]
+> **BonaMind is not open source.** The code is public to read, and all rights
+> are reserved. You may not copy, modify, redistribute, or build a product
+> from any part of it without written permission. See [LICENSE](./LICENSE).
 
-> **Status:** v2.0.0 · web deployed via Vercel · Android in Google Play
-> closed testing · iOS builds (unsigned) in CI · Windows app (Tauri 2) built
-> in CI, not yet released.
->
-> The Android app uses the shared learning UI plus native status-bar/back
-> navigation, haptics, local study reminders, system sharing, and mobile
-> navigation. The Windows app uses the desktop layout.
+An **adaptive AI learning system** — turn anything you're studying (a PDF, a video, a lecture, a topic) into a personalized course of cards, lessons, and quizzes. FSRS spaced repetition (the official `ts-fsrs`, FSRS-6) schedules your reviews; Prof. Linnea, the AI tutor, remembers what you actually struggle with — weak cards, concepts, retention, and past conversations — and teaches to those gaps. Paid through Stripe with a 7-day free trial, all in one repo.
+
+| Platform | Status |
+|---|---|
+| Web (PWA) | Live at [bonamind.app](https://bonamind.app) |
+| Windows | Released on [GitHub Releases](https://github.com/shipking-ai/BonaMind/releases), with signed auto-updates |
+| Android | Google Play closed testing |
+| Wear OS | Built and tested in CI, not on Google Play yet |
+| iOS | Built unsigned in CI, not on TestFlight yet |
+
+The version is in [`package.json`](./package.json); [CHANGELOG.md](./CHANGELOG.md) has the history.
 
 ## ✅ What's in here
 
 - **Web app** — React 19 + Vite 8 + Tailwind 4, served by Vercel (PWA with offline support).
 - **Android app** — a first-class Capacitor 8 build (`bonamind-web/android/`) generated from the same React source, with a native bottom nav, status-bar/back-button handling, haptics, local reminders, and system sharing.
+- **Wear OS app** — a native watch app (`bonamind-web/android/wear/`) for reviewing cards, synced through the phone app.
 - **iOS app** — a Capacitor 8 project (`bonamind-web/ios/`) that the `Mobile iOS` workflow builds unsigned and runs in a simulator. Not yet signed or on TestFlight.
-- **Windows app** — a Tauri 2 shell (`bonamind-web/src-tauri/`) around the bundled web build, with signed auto-updates from GitHub Releases. Built by the `Desktop Windows` workflow; release steps in [DEPLOYMENT.md](./DEPLOYMENT.md#windows-app-tauri-2).
+- **Native mobile app** — an Expo (React Native) app in `mobile/`, in development, which shares its study logic with the rest through `packages/core`.
+- **Windows app** — a Tauri 2 shell (`bonamind-web/src-tauri/`) around the bundled web build, with its own Windows 11 layout and signed auto-updates from GitHub Releases. Built by the `Desktop Windows` workflow; release steps in [DEPLOYMENT.md](./DEPLOYMENT.md#windows-app-tauri-2).
 - **Backend** — Vercel serverless functions under `/api`.
 - **Database** — Supabase (Postgres) with append-only migrations in `./supabase/migrations/`.
 
@@ -50,8 +59,8 @@ An **adaptive AI learning system** — turn anything you're studying (a PDF, a v
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/shipking-ai/BonaMind-App-2.git
-   cd BonaMind-App-2
+   git clone https://github.com/shipking-ai/BonaMind.git
+   cd BonaMind
    ```
 
 2. **Install dependencies**
@@ -114,7 +123,7 @@ An **adaptive AI learning system** — turn anything you're studying (a PDF, a v
 ## 📁 Project Structure
 
 ```
-BonaMind-App-2/
+BonaMind/
 ├── api/                      # Backend API (Vercel serverless + Express dev server)
 │   ├── index.ts              # Route handler for every /api endpoint
 │   ├── stripe-webhook.ts     # Stripe webhook handler
@@ -122,7 +131,7 @@ BonaMind-App-2/
 │   ├── routes/               # Express routes
 │   ├── scripts/              # One-off verification/launch scripts
 │   └── tests/                # API tests
-├── bonamind-web/          # Frontend React application (web + Android)
+├── bonamind-web/             # Frontend React application (web, Android, iOS, Windows)
 │   ├── src/
 │   │   ├── components/       # React components (incl. native/ for Android)
 │   │   ├── pages/            # Route pages
@@ -132,10 +141,14 @@ BonaMind-App-2/
 │   │   ├── contexts/         # React context providers
 │   │   ├── types/            # TypeScript type definitions
 │   │   └── __tests__/        # Vitest suite
-│   ├── android/              # Capacitor 8 Android project
+│   ├── android/              # Capacitor 8 Android project (wear/ is the Wear OS app)
 │   ├── ios/                  # Capacitor 8 iOS project (CI-built, unsigned)
+│   ├── src-tauri/            # Tauri 2 Windows app
+│   ├── e2e/                  # Playwright browser tests
 │   ├── public/               # Static assets (PWA manifest, icons)
 │   └── package.json
+├── mobile/                   # Expo (React Native) app, in development
+├── packages/core/            # Study logic shared by the apps (@bonamind/core)
 ├── supabase/
 │   └── migrations/           # Append-only, idempotent SQL migrations
 ├── model-service/            # Gitignored, local-only Python experiment (not deployed)
@@ -153,7 +166,7 @@ BonaMind-App-2/
 | Variable | Description | Where to get |
 |----------|-------------|--------------|
 | `VITE_SUPABASE_URL` | Supabase project URL | Supabase Dashboard → Settings → API |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous key | Supabase Dashboard → Settings → API |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable key, `sb_publishable_…` (a legacy anon key also works) | Supabase Dashboard → Settings → API Keys |
 
 These two are the only variables the app refuses to start without. Email,
 AI, and payments are configured server-side (see the backend table below).
@@ -185,7 +198,7 @@ None of these may be `VITE_`-prefixed — that would publish them to the browser
 | Variable | Description |
 |----------|-------------|
 | `SUPABASE_URL` | Supabase project URL (server side) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key. Writes `app_metadata`, which is what entitlement is read from |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret key, `sb_secret_…` (a legacy service_role key also works). Writes `app_metadata`, which is what entitlement is read from |
 | `STRIPE_SECRET_KEY` | Stripe secret key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `RESEND_API_KEY` | Resend API key for emails |
@@ -290,9 +303,9 @@ first, then deploy.
 
 Two things that do **not** change with the domain:
 
-- **`com.bonamind.app`** — the package id. Play and the App Store key listings
-  to it permanently, so changing it orphans the listing and any in-progress
-  closed test. It is deliberately excluded from `app-identity.ts`.
+- **`com.auramind.app`** — the package id, kept from before the rename. <!-- legacy-name: ok -->
+  Play and the App Store key listings to it permanently, so changing it
+  orphans the listing and any in-progress closed test. It is deliberately excluded from `app-identity.ts`.
 - **Supabase project URL** — auth and the database live on `*.supabase.co`, so
   users are not logged out by a domain change.
 
@@ -303,9 +316,14 @@ Add a 301 from the old domain to the new one so shared links keep working.
 ### Run Tests
 
 ```bash
-cd bonamind-web
-npm test
+npm test                          # web unit tests (Vitest), from the repo root
+npm test --prefix api             # API tests
+npm test --prefix mobile          # Expo app tests
+cd bonamind-web && npx playwright test   # browser tests
 ```
+
+Browser tests that need an account are skipped unless a seeded Supabase is
+configured; CI starts a local one for them.
 
 ### Type Checking
 
@@ -372,18 +390,19 @@ ORDER  BY applied_at DESC;
 - **FSRS spaced repetition** — reviews scheduled by the official `ts-fsrs` (FSRS-6), not a fixed interval.
 - **Classroom portal** — teachers create classes, students join with a 6-character code, and teachers assign decks and graded quizzes and track per-student progress.
 - **Memory sparks** — cards that are fading (not yet forgotten) resurface as in-app pop-ups, notifications, and mixed into study sessions.
-- **Native Android app** — Capacitor 8 shell with status-bar/back navigation, haptics, local reminders, system sharing, and offline study.
+- **Windows app** — its own Windows 11 layout, tray menu, notifications, and Study Float.
+- **Android app** — Capacitor 8 shell with status-bar/back navigation, haptics, local reminders, system sharing, and offline study.
 - **Offline-first PWA** — cached decks and cards, queued reviews, and reconnect sync.
 - **Voice study** — text-to-speech cards and hands-free review.
 - **Gamification** — streaks, mastery stats, and progress analytics.
-- **Freemium via Stripe** — hosted Checkout, signed webhooks, and entitlement read from `app_metadata` only.
+- **Subscriptions via Stripe** — 7-day free trial, hosted Checkout, signed webhooks, and entitlement read from `app_metadata` only.
 - **Multiple AI providers** — server-side failover across Groq, Cerebras, Gemini and OpenRouter (any one key is enough), with a user-pays Puter fallback, optional local Ollama/LM Studio, and deterministic offline generation as the floor.
 
 ## 📊 Tech Stack
 
 - **Frontend**: React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS 4, React Router 7
 - **UI Components**: Base UI and Radix primitives, Framer Motion, GSAP, custom SVG icon set
-- **Mobile**: Capacitor 8 (Android; iOS in CI)
+- **Mobile**: Capacitor 8 (Android; iOS in CI), Expo / React Native (in development), native Wear OS
 - **Desktop**: Tauri 2 (Windows)
 - **Backend**: Vercel Serverless Functions (Express dev server locally)
 - **Database**: Supabase (PostgreSQL, RLS)

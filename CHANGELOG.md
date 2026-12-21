@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Suggestion buttons in chat** are written by Prof. Linnea for the
+  conversation you are having, on every platform. The iPhone layout, which had
+  none after the first message, now shows them too
+
+### Fixed
+- **Quizzes in chat** can be tapped. Prof. Linnea's A) to D) questions were
+  never picked up, and numbered lists could be mistaken for one. A tapped
+  answer is only marked right or wrong once she has checked it
+- **Flashcards Prof. Linnea suggests** can all be saved to your deck. When she
+  suggested two or three, the extra ones showed up as code in her message, and
+  the save button did nothing
+- **AI answers** can fall back to OpenRouter's free models again; the ones named
+  before were retired. Only models that don't train on your content are used
+- **Every screen fits every window**, from the smallest phones to large monitors,
+  sideways phones, foldables and enlarged text. In particular:
+  - Prof. Linnea's message box is no longer off the bottom of the screen on
+    iPhones, small phones and phones held sideways, long messages no longer
+    slide the chat sideways, and its menu and history open in front of the page
+  - the Study, Share and Delete buttons on a deck, and the buttons at the top
+    of a study session, stay on screen on phones
+  - long words and long answers on a flashcard wrap or scroll instead of being
+    cut off
+  - pages and buttons keep clear of the notch and the home bar
+- **Windows app** windows can be made much smaller (500 x 480), so BonaMind can
+  sit beside another app on a laptop screen
+- **Memory sparks** say what is on the card. The AI voice made things up when a
+  card had symbols or code in it; cards are now turned into plain words first
+- **Read-aloud** stops when you reveal, rate or close a card, instead of talking
+  over the next one
+- **Prof. Linnea's messages** show bold, italic and code properly instead of
+  leaving `**` and backticks in the text
+
+## [2.3.8] - 2026-12-16
+
 ### Added
 - **Windows app: Microsoft Store package** - BonaMind for Windows can now be
   published in the Microsoft Store, which installs it without the "Windows
@@ -14,8 +50,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Personal review schedule** - once you have about 400 reviews, BonaMind
   fits the FSRS-6 scheduler to how you actually remember, and uses the fit
   only if it predicts your recall better than the defaults
+- **Android app** has its own study session screen
 
 ### Fixed
+- **Flashcards on the website** flip when you click them again, not only when
+  you press the space bar
+- **Subscriptions** are confirmed by Stripe again, so paying customers keep
+  their access, and Settings always opens billing to change or cancel a plan
+- **Deleting an account** now also cancels its subscription, and says so when
+  something went wrong instead of reporting success
+- **Subscribing again** while a subscription is still running restores access
+  instead of starting a second one; the free trial is once per account
+- **Android app** tapping a notification opens the app directly, without an
+  "Open with" prompt
 - **Android app** release builds now include the Firebase config, so push
   notifications can work once the Firebase project is set up
 - **iPhone app** no longer crashes when you open "New course" to create a

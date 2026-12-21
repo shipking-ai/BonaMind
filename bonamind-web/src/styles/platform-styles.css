@@ -538,7 +538,9 @@
 
 /* Android 16+ Edge-to-Edge: WebView renders behind system bars */
 @media (display-mode: standalone) {
-  .platform-android body {
+  /* The website's frame and dashboard bars keep clear of the insets
+     themselves; padding the body as well pushed the bottom off the screen. */
+  .platform-android body:not(:has(.app-frame)) {
     /* Content starts under status bar; safe-area padding on fixed elements handles the rest */
     padding-top: env(safe-area-inset-top, 24px);
     padding-bottom: env(safe-area-inset-bottom, 24px);
@@ -732,7 +734,10 @@
 }
 
 .android-mobile-bleed {
+  display: flex;
   height: 100%;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .android-screen {
@@ -2169,7 +2174,7 @@ html.android-app #root {
 
 .android-chat-header {
   min-height: 70px;
-  padding: 10px 16px !important;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)) !important;
   border-bottom-color: rgba(169, 184, 232, 0.12) !important;
   background: rgba(8, 13, 27, 0.9) !important;
 }
@@ -2183,12 +2188,8 @@ html.android-app #root {
 }
 
 .android-chat-messages {
-  padding: 16px !important;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)) !important;
   background: transparent;
-}
-
-.android-chat-messages > div {
-  max-width: 100% !important;
 }
 
 .android-chat-messages [class*="min-h-[70vh]"] {
@@ -2216,13 +2217,9 @@ html.android-app #root {
 }
 
 .android-chat-composer {
-  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)) !important;
   border-top-color: rgba(169, 184, 232, 0.12) !important;
   background: linear-gradient(180deg, rgba(8, 13, 27, 0.72), #080d1b 28%) !important;
-}
-
-.android-chat-composer > div {
-  max-width: none !important;
 }
 
 .android-chat-composer textarea {
@@ -2339,14 +2336,24 @@ html.android-app #root {
   content: none;
 }
 
+/* A phone on its side: leave the height to the conversation. */
+@media (max-height: 480px) {
+  .android-chat-header {
+    min-height: 0;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .android-chat-composer {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+}
+
 @media (max-width: 380px) {
   .android-chat-header {
     padding-right: 12px !important;
     padding-left: 12px !important;
-  }
-
-  .android-chat-header [class*="w-8"][class*="h-8"] {
-    display: none;
   }
 }
 
@@ -2365,6 +2372,7 @@ html.android-app #root {
 .android-native-generator,
 .android-native-settings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   max-width: 680px;
   gap: 14px;
@@ -2422,6 +2430,7 @@ html.android-app #root {
 
 .android-native-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 17px;
 }
@@ -2904,6 +2913,7 @@ html.android-app #root {
 .android-native-name-button {
   display: flex;
   width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   justify-content: space-between;
   gap: 7px;
@@ -2985,6 +2995,7 @@ html.android-app #root {
 
 .android-settings-section-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .android-settings-row {

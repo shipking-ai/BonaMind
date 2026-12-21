@@ -92,12 +92,8 @@ it('surfaces an already-subscribed checkout as an error', async () => {
 
 it('opens the billing portal for an existing customer', async () => {
   respond = { url: 'https://billing.stripe.com/p/session' };
-  await expect(startPortal('tok', 'cus_1')).resolves.toBe('https://billing.stripe.com/p/session');
-  expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toEqual({ customerId: 'cus_1' });
-});
-
-it('requires a customer for the portal', async () => {
-  await expect(startPortal('tok', '')).rejects.toThrow('No billing account found');
+  await expect(startPortal('tok')).resolves.toBe('https://billing.stripe.com/p/session');
+  expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toEqual({});
 });
 
 it('maps statuses to one line each', async () => {

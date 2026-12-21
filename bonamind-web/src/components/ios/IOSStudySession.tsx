@@ -12,7 +12,7 @@
  * Presentation only: StudyModePage owns the queue, grading, scheduling and
  * saving, and renders this on iPhone.
  */
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { Rating, type Card } from "../../types";
 import { formatInterval } from "../../services/study/srs";
@@ -39,6 +39,31 @@ const SWIPE = 110;
 
 /** "10m", "3d", "2mo", "1.2y" — when the card comes back after a grade. */
 
+/**
+ * The words on a card. Text too long for the card scrolls inside it; only then
+ * does it take the vertical gesture, so swiping up for Easy still works on
+ * every card that fits.
+ */
+function CardText({ className, children }: { className: string; children: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isLong, setIsLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setIsLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [children]);
+  return (
+    <div ref={ref} className={`ios-card-text ${className} ${isLong ? "is-long" : ""}`}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 function CardFace({
   side,
   style,
@@ -61,13 +86,13 @@ function CardFace({
         {side === "front" ? (
           <>
             <div className="ios-card-paper-deck">{deckTitle}</div>
-            <div className="ios-card-paper-question">{front}</div>
+            <CardText className="ios-card-paper-question">{front}</CardText>
           </>
         ) : (
           <>
             <div className="ios-card-paper-recall">{front}</div>
             <div className="ios-card-paper-label">Answer</div>
-            <div className="ios-card-paper-answer">{back}</div>
+            <CardText className="ios-card-paper-answer">{back}</CardText>
           </>
         )}
       </div>
@@ -82,11 +107,11 @@ function CardFace({
       />
       <div className="ios-card-glass-label">{side === "front" ? "Question" : "Answer"}</div>
       {side === "front" ? (
-        <div className="ios-card-glass-question">{front}</div>
+        <CardText className="ios-card-glass-question">{front}</CardText>
       ) : (
         <>
           <div className="ios-card-glass-recall">{front}</div>
-          <div className="ios-card-glass-answer">{back}</div>
+          <CardText className="ios-card-glass-answer">{back}</CardText>
         </>
       )}
     </div>
@@ -351,19 +376,19 @@ export function IOSStudyComplete({
             </div>
           </div>
         </div>
-        <div className="ios-complete-actions">
-          <button type="button" className="ios-button-filled" onClick={onDone}>
-            Done
-          </button>
-          <button
-            type="button"
-            className="ios-bar-button"
-            style={{ width: "100%", fontWeight: 600 }}
-            onClick={onRestart}
-          >
-            Study Again
-          </button>
-        </div>
+      </div>
+      <div className="ios-complete-actions">
+        <button type="button" className="ios-button-filled" onClick={onDone}>
+          Done
+        </button>
+        <button
+          type="button"
+          className="ios-bar-button"
+          style={{ width: "100%", fontWeight: 600 }}
+          onClick={onRestart}
+        >
+          Study Again
+        </button>
       </div>
     </div>
   );

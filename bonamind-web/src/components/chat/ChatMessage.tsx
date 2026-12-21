@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { User } from '@/components/icons';
 import type { Message } from '../../hooks/useAIChat';
+import { proposedCards } from '../../lib/chatReplyParser';
 import QuizBlock from './QuizBlock';
 import TypingIndicator from './TypingIndicator';
 import MessageActions from './MessageActions';
@@ -10,7 +11,8 @@ import ProfLinnea from './ProfLinnea';
 interface Props {
   message: Message;
   isStreaming: boolean;
-  onSaveCard: (messageId: string, term: string, definition: string) => void;
+  /** Saves one proposed card; resolves true once it is in the deck. */
+  onSaveCard: (messageId: string, term: string, definition: string) => Promise<boolean> | boolean | void;
   onAnswerQuiz: (messageId: string, answerIndex: number) => void;
   /** Optional: regenerate the message (AIChatPage wires this up; panels
    *  leave it undefined to disable the button). */
@@ -21,7 +23,7 @@ interface Props {
 
 /**
  * Lightweight markdown renderer — no dependencies needed.
- * Handles: bold, italic, inline code, code blocks, headers, lists, blockquotes, links.
+ * Handles: bold, italic, inline code, code blocks, headers, lists, blockquotes.
  */
 export function renderMarkdown(text: string): React.ReactNode[] {
   // Step 1: Extract code blocks first to protect them from paragraph splitting
@@ -89,7 +91,7 @@ export function renderMarkdown(text: string): React.ReactNode[] {
           {items.map((item, j) => (
             <li key={j} className="text-sm text-[#C4C4D4] flex items-start gap-2">
               <span className="text-[#7C3AED] mt-1.5 text-[6px]">●</span>
-              <span>{renderInline(item.replace(/^[-*]\s/, ''))}</span>
+              <span className="min-w-0">{renderInline(item.replace(/^[-*]\s/, ''))}</span>
             </li>
           ))}
         </ul>
@@ -104,7 +106,7 @@ export function renderMarkdown(text: string): React.ReactNode[] {
           {items.map((item, j) => (
             <li key={j} className="text-sm text-[#C4C4D4] flex items-start gap-2">
               <span className="text-[#7C3AED] font-medium text-xs mt-0.5 min-w-[16px]">{j + 1}.</span>
-              <span>{renderInline(item.replace(/^\d+\.\s/, ''))}</span>
+              <span className="min-w-0">{renderInline(item.replace(/^\d+\.\s/, ''))}</span>
             </li>
           ))}
         </ol>
@@ -120,48 +122,34 @@ export function renderMarkdown(text: string): React.ReactNode[] {
   }).filter(Boolean);
 }
 
-/** Render inline markdown: bold, italic, code, links */
+/** The first of: `code`, **bold**, *italic*. Bold and italic must hug their text, so "2 * 3" is a sum. */
+const INLINE_MARK = /`([^`]+)`|\*\*(?!\s)([\s\S]*?[^\s*])\*\*|\*(?![\s*])([^*]*[^\s*])\*/;
+
+/** Render inline markdown: bold, italic, code */
 function renderInline(text: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
   let remaining = text;
   let key = 0;
 
-  while (remaining) {
-    // Inline code
-    const codeMatch = remaining.match(/^(.*?)`([^`]+)`/);
-    if (codeMatch) {
-      if (codeMatch[1]) parts.push(<span key={key++}>{codeMatch[1]}</span>);
+  // Take whichever mark comes first, wherever it is. Trying one kind of mark
+  // at a time printed the others raw, and nothing matched after a line break.
+  for (let mark = INLINE_MARK.exec(remaining); mark; mark = INLINE_MARK.exec(remaining)) {
+    if (mark.index > 0) parts.push(<span key={key++}>{remaining.slice(0, mark.index)}</span>);
+    const [whole, code, bold, italic] = mark;
+    if (code !== undefined) {
       parts.push(
         <code key={key++} className="px-1.5 py-0.5 rounded-md bg-[#1A1A24] border border-[#2A2A3A] text-[#EC4899] text-[13px] font-mono">
-          {codeMatch[2]}
+          {code}
         </code>
       );
-      remaining = remaining.slice(codeMatch[0].length);
-      continue;
+    } else if (bold !== undefined) {
+      parts.push(<strong key={key++} className="font-semibold text-[#F0EFFE]">{renderInline(bold)}</strong>);
+    } else {
+      parts.push(<em key={key++} className="italic text-[#A8A8C0]">{renderInline(italic)}</em>);
     }
-
-    // Bold
-    const boldMatch = remaining.match(/^(.*?)\*\*([^*]+)\*\*/);
-    if (boldMatch) {
-      if (boldMatch[1]) parts.push(<span key={key++}>{boldMatch[1]}</span>);
-      parts.push(<strong key={key++} className="font-semibold text-[#F0EFFE]">{boldMatch[2]}</strong>);
-      remaining = remaining.slice(boldMatch[0].length);
-      continue;
-    }
-
-    // Italic
-    const italicMatch = remaining.match(/^(.*?)\*([^*]+)\*/);
-    if (italicMatch) {
-      if (italicMatch[1]) parts.push(<span key={key++}>{italicMatch[1]}</span>);
-      parts.push(<em key={key++} className="italic text-[#A8A8C0]">{italicMatch[2]}</em>);
-      remaining = remaining.slice(italicMatch[0].length);
-      continue;
-    }
-
-    // No more matches — push rest
-    parts.push(<span key={key}>{remaining}</span>);
-    break;
+    remaining = remaining.slice(mark.index + whole.length);
   }
+  if (remaining) parts.push(<span key={key}>{remaining}</span>);
 
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }
@@ -174,12 +162,14 @@ export default function ChatMessage({
   onRegenerate,
   onFeedback,
 }: Props) {
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<number[]>([]);
+  const cards = useMemo(() => proposedCards(message), [message]);
 
-  const handleSave = () => {
-    if (message.saveCardData) {
-      onSaveCard(message.id, message.saveCardData.term, message.saveCardData.definition);
-      setSaved(true);
+  const handleSave = async (index: number) => {
+    const card = cards[index];
+    if (!card || saved.includes(index)) return;
+    if ((await onSaveCard(message.id, card.term, card.definition)) !== false) {
+      setSaved((s) => (s.includes(index) ? s : [...s, index]));
     }
   };
   const handleRegenerate = () => onRegenerate?.(message.id);
@@ -199,7 +189,7 @@ export default function ChatMessage({
         className="flex justify-end"
       >
         <div className="flex items-end gap-2.5 max-w-[80%]">
-          <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] px-4 py-3 text-sm text-white leading-relaxed shadow-lg shadow-violet-900/20">
+          <div className="min-w-0 [overflow-wrap:anywhere] rounded-2xl rounded-br-md bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] px-4 py-3 text-sm text-white leading-relaxed shadow-lg shadow-violet-900/20">
             {message.content}
           </div>
           <div className="w-7 h-7 rounded-lg bg-[#1A1A24] border border-[#2A2A3A] flex items-center justify-center shrink-0">
@@ -257,7 +247,7 @@ export default function ChatMessage({
           {message.content && !isStreaming && message.role === 'assistant' && (
             <MessageActions
               copyText={message.content}
-              hasSaveCard={!!message.hasSaveCard}
+              saveCards={cards.map((c) => c.term)}
               saved={saved}
               onSaveCard={handleSave}
               onRegenerate={onRegenerate ? handleRegenerate : undefined}

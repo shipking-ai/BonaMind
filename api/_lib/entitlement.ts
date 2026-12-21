@@ -127,6 +127,17 @@ export function isEntitledWithRoleAccess(user: UserLike | null | undefined, now?
   return typeof role === 'string' && FREE_ACCESS_ROLES.has(role);
 }
 
+/** No billing status was ever recorded, not even for an unfinished checkout. */
+export function neverSubscribed(user: UserLike | null | undefined): boolean {
+  const status = user?.app_metadata?.subscription_status;
+  return typeof status !== 'string' || status === 'none';
+}
+
+/** Stripe confirmed a subscription at some point; a pre-arm does not count. */
+export function hasSubscribed(user: UserLike | null | undefined): boolean {
+  return !neverSubscribed(user) && typeof user?.app_metadata?.trial_armed_at !== 'string';
+}
+
 /**
  * Build the `app_metadata` patch for a status change.
  *

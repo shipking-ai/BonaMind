@@ -292,7 +292,7 @@ function Sidebar({
     <aside
       className={`${
         mobile
-          ? 'fixed inset-0 z-50 nova-chrome border-r border-white/[0.08]'
+          ? 'fixed inset-0 z-50 nova-chrome border-r border-white/[0.08] safe-pt safe-pb safe-gutter [--gutter:0px]'
           : 'flex h-screen w-[252px] shrink-0 flex-col nova-chrome border-r border-white/[0.08]'
       } flex flex-col`}
       role="navigation"
@@ -443,7 +443,7 @@ function TopBar({
     <header
       role="banner"
       aria-label="Application header"
-      className={`relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-white/[0.08] px-4 nova-chrome lg:px-7 ${
+      className={`relative z-40 flex h-[calc(4rem+env(safe-area-inset-top,0px))] shrink-0 items-center justify-between border-b border-white/[0.08] nova-chrome safe-pt safe-gutter lg:[--gutter:1.75rem] ${
         isAdmin ? 'border-rose-500/20' : ''
       }`}
     >
@@ -552,7 +552,7 @@ function RouteFallback() {
           </div>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="h-64 overflow-hidden rounded-2xl bg-white/[0.04] lg:col-span-3">
           <Shimmer />
         </div>
@@ -769,7 +769,7 @@ export function NovaDashboardShell({ children }: NovaDashboardShellProps) {
           </>
         }
       >
-        <PageTransition pathname={location.pathname}>{children}</PageTransition>
+        <PageTransition pathname={location.pathname} fill={bleed}>{children}</PageTransition>
       </IOSShell>
     );
   }
@@ -828,7 +828,7 @@ export function NovaDashboardShell({ children }: NovaDashboardShellProps) {
           id="nova-main-content"
           role="main"
           aria-label="Main content"
-          className={`scrollbar-thin flex-1 ${bleed ? 'overflow-hidden' : 'overflow-y-auto'} ${showAndroidBottomNav ? 'android-mobile-main pb-24' : ''} ${showMobileWebNav ? 'pb-20' : ''}`}
+          className={`scrollbar-thin flex-1 ${bleed && !immersive ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'} ${showAndroidBottomNav ? 'android-mobile-main pb-24' : ''} ${showMobileWebNav ? 'max-lg:pb-[calc(4rem+env(safe-area-inset-bottom,0px))]' : ''}`}
         >
           <div
             className={
@@ -837,12 +837,12 @@ export function NovaDashboardShell({ children }: NovaDashboardShellProps) {
                   ? 'android-mobile-bleed'
                   : 'android-mobile-content'
                 : bleed
-                  ? 'flex h-full min-h-0 flex-col'
-                  : 'mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8'
+                  ? `flex flex-col ${immersive ? 'min-h-full' : 'h-full min-h-0'}`
+                  : 'mx-auto max-w-7xl safe-gutter py-6 lg:[--gutter:2rem] lg:py-8'
             }
           >
             <Suspense fallback={<RouteFallback />}>
-              <PageTransition pathname={location.pathname}>{children}</PageTransition>
+              <PageTransition pathname={location.pathname} fill={bleed}>{children}</PageTransition>
             </Suspense>
           </div>
         </main>

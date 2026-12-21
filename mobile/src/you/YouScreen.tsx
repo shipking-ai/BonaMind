@@ -42,8 +42,6 @@ export function YouScreen() {
     retry: false,
     staleTime: 60_000,
   });
-  const customerId = (session?.user as { user_metadata?: { stripe_customer_id?: string } })?.user_metadata
-    ?.stripe_customer_id;
 
   // Re-check the plan whenever the app comes back to the foreground: a
   // checkout just finished in the system browser and this screen was paused.
@@ -63,7 +61,7 @@ export function YouScreen() {
     onError: (e) => Alert.alert('Upgrade', String(e)),
   });
   const portal = useMutation({
-    mutationFn: () => startPortal(token, customerId ?? ''),
+    mutationFn: () => startPortal(token),
     onSuccess: (url) => void Linking.openURL(url),
     onError: (e) => Alert.alert('Billing', String(e)),
   });
@@ -120,7 +118,7 @@ export function YouScreen() {
           {canSellHere && view && !subscription.isError && subscription.isSuccess && needsUpgrade(view) ? (
             <SecondaryButton label="Upgrade to Pro" onPress={() => checkout.mutate()} />
           ) : null}
-          {canSellHere && subscription.isSuccess && customerId ? (
+          {canSellHere && subscription.isSuccess && view && view.status !== 'none' ? (
             <SecondaryButton label="Manage billing" onPress={() => portal.mutate()} />
           ) : null}
         </View>

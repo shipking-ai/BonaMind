@@ -26,6 +26,7 @@ const MESSAGES: Message[] = [
       "Think of it as widening a path you walk every day — the more you use it, the easier it gets.",
     rawContent: "",
     hasSaveCard: true,
+    followUps: ["Why do NMDA receptors matter?", "Show me early vs late LTP", "Quiz me on LTP"],
     timestamp: new Date(),
     quizBlock: {
       question: "What lets calcium into the cell during LTP?",
@@ -61,7 +62,6 @@ export default function IOSChatDemo() {
       onSendPrompt={() => {}}
       onAbort={() => {}}
       onNewChat={() => {}}
-      onSaveCard={() => {}}
       onAnswerQuiz={() => {}}
       onMakeCard={async () => true}
       decks={[

@@ -26,6 +26,7 @@
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { pickServerKey } from './serverKey.ts';
 
 interface BroadcastBody {
   channel: string;
@@ -82,12 +83,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!supabaseUrl || !serviceRoleKey) {
-    return json({ error: 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY' }, 500);
+  const serverKey = pickServerKey(
+    Deno.env.get('SUPABASE_SECRET_KEYS'),
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
+  );
+  if (!supabaseUrl || !serverKey) {
+    return json({ error: 'Missing SUPABASE_URL or a server key' }, 500);
   }
 
-  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const supabase = createClient(supabaseUrl, serverKey);
   // Clients listen on private channels, so a public send would never reach them.
   const realtimeChannel = supabase.channel(body.channel, { config: { private: true } });
 

@@ -35,6 +35,20 @@ it('streams a reply into one message', async () => {
   expect(reply).toMatchObject({ role: 'linnea', text: 'Which phase?', state: 'done' });
 });
 
+it('takes her follow-ups off the reply, and sends them back in her format', async () => {
+  const sent: string[][] = [];
+  const replies = [() => say('ATP is fuel.\n[[ne', 'xt: Where is it made? | Quiz me on ATP]]'), () => say('In mitochondria.')];
+  const stream: StreamFn = (opts) => { sent.push(opts.messages.map((m) => m.content)); return replies[sent.length - 1](); };
+  const { result } = await renderHook(() => useLinneaChat({ ...base, stream }));
+  await act(async () => { result.current.send('What is ATP?'); });
+  await waitFor(() => expect(result.current.streaming).toBe(false));
+  expect(result.current.messages.at(-1)).toMatchObject({ text: 'ATP is fuel.', followUps: ['Where is it made?', 'Quiz me on ATP'] });
+
+  await act(async () => { result.current.send('Where is it made?'); });
+  await waitFor(() => expect(result.current.streaming).toBe(false));
+  expect(sent[1]).toContain('ATP is fuel.\n\n[[next: Where is it made? | Quiz me on ATP]]');
+});
+
 // A request that never answers (a redirect that stalled, a dead socket) left
 // "Thinking…" and the dots up forever.
 it('gives up on a silent reply and offers a retry', async () => {

@@ -17,6 +17,14 @@ const supabase = vi.hoisted(() => ({
   from: vi.fn(),
 }));
 
+// Deleting an account cancels its subscriptions; none of these have any.
+vi.mock('stripe', () => ({
+  default: class {
+    subscriptions = { search: async () => ({ data: [] }), list: async () => ({ data: [] }) };
+    customers = { list: async () => ({ data: [] }) };
+  },
+}));
+
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => supabase),
 }));

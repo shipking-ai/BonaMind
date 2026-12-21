@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   History,
@@ -471,7 +472,9 @@ export default function ConversationHistory({
         )}
       </button>
 
-      <AnimatePresence>
+      {/* At the page root: inside the chat header, the page's own content drew
+          over the panel. */}
+      {createPortal(<AnimatePresence>
         {open && (
           <>
             <motion.div
@@ -487,7 +490,7 @@ export default function ConversationHistory({
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -360, opacity: 0 }}
               transition={{ type: "spring", stiffness: 400, damping: 40 }}
-              className="fixed left-0 top-0 bottom-0 z-50 w-[360px] bg-[#0E0E14] border-r border-[#2A2A3A] flex flex-col"
+              className="fixed left-0 top-0 bottom-0 z-50 w-[360px] max-w-[88vw] safe-pt pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[#0E0E14] border-r border-[#2A2A3A] flex flex-col"
             >
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b border-[#2A2A3A]/60">
@@ -748,7 +751,7 @@ export default function ConversationHistory({
             </motion.aside>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </>
   );
 }

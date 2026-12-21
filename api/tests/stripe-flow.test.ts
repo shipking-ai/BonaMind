@@ -17,7 +17,11 @@ const supabase = vi.hoisted(() => ({
 const stripeMock = vi.hoisted(() => ({
   sessions: { create: vi.fn() },
   portalSessions: { create: vi.fn() },
-  subscriptions: { retrieve: vi.fn() },
+  subscriptions: {
+    retrieve: vi.fn(),
+    search: vi.fn(async () => ({ data: [] })),
+    list: vi.fn(async () => ({ data: [] })),
+  },
   prices: { retrieve: vi.fn() },
   customers: { retrieve: vi.fn() },
   webhooks: {
@@ -39,7 +43,7 @@ vi.mock('stripe', () => ({
     billingPortal = { sessions: stripeMock.portalSessions };
     subscriptions = stripeMock.subscriptions;
     prices = { retrieve: stripeMock.prices.retrieve };
-    customers = stripeMock.customers;
+    customers = { list: async () => ({ data: [] }), ...stripeMock.customers };
     webhooks = stripeMock.webhooks;
   },
 }));
@@ -337,6 +341,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
     stripeMock.webhooks.constructEvent.mockReturnValue(event);
     stripeMock.subscriptions.retrieve.mockResolvedValue({
       id: 'sub_123',
+      customer: 'cus_123',
       status: 'active',
       trial_end: null,
       current_period_end: 2_000_000_000,
@@ -346,6 +351,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
     // must survive provisioning.
     supabase.auth.admin.getUserById.mockResolvedValue({
       data: { user: {
+        id: '00000000-0000-4000-8000-000000000001',
         email: 'buyer@example.com',
         app_metadata: { role: 'admin' },
         user_metadata: { full_name: 'Buyer', avatar_url: 'https://example.com/a.png', onboarding_completed: true },
@@ -396,6 +402,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
       data: {
         object: {
           id: 'sub_123',
+          customer: 'cus_123',
           object: 'subscription',
           metadata: { supabase_user_id: '00000000-0000-4000-8000-000000000001' },
           current_period_end: 2_000_000_000,
@@ -407,7 +414,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
     stripeMock.webhooks.constructEvent.mockReturnValue(event);
     supabase.auth.admin.updateUserById.mockResolvedValue({ error: null });
     supabase.auth.admin.getUserById.mockResolvedValue({
-      data: { user: { email: 'buyer@example.com', user_metadata: { full_name: 'Buyer' } } },
+      data: { user: { id: '00000000-0000-4000-8000-000000000001', email: 'buyer@example.com', user_metadata: { full_name: 'Buyer' } } },
       error: null,
     });
     resendMock.emails.send.mockResolvedValue({ data: { id: 'email_2' }, error: null });
@@ -438,6 +445,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
       data: {
         object: {
           id: 'sub_123',
+          customer: 'cus_123',
           object: 'subscription',
           metadata: { supabase_user_id: '00000000-0000-4000-8000-000000000001' },
           trial_end: 2_000_000_000,
@@ -448,7 +456,7 @@ describe('Stripe flow (mocked Stripe + Supabase + Resend)', () => {
     mockLedgerFresh();
     stripeMock.webhooks.constructEvent.mockReturnValue(event);
     supabase.auth.admin.getUserById.mockResolvedValue({
-      data: { user: { email: 'buyer@example.com', user_metadata: { full_name: 'Buyer' } } },
+      data: { user: { id: '00000000-0000-4000-8000-000000000001', email: 'buyer@example.com', user_metadata: { full_name: 'Buyer' } } },
       error: null,
     });
     resendMock.emails.send.mockResolvedValue({ data: { id: 'email_4' }, error: null });

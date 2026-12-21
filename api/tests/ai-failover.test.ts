@@ -107,6 +107,42 @@ describe('AI provider failover', () => {
     expect(calls[0]).toContain('cerebras.ai');
   });
 
+  it('asks OpenRouter for any free model that does not train on prompts', async () => {
+    // Named `:free` models get retired without notice, and the Terms and
+    // Privacy Policy promise prompts are not used for training.
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('VITE_GROQ_API_KEY', '');
+    vi.stubEnv('CEREBRAS_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-openrouter');
+    vi.stubEnv('OPENROUTER_MODEL', '');
+
+    mockUpstreams([{ status: 200, body: okBody('from a free model') }]);
+
+    const { status } = await call('ai/chat', {
+      ...AUTHED,
+      // A paid model named by the client must not reach OpenRouter.
+      body: { model: 'openai/gpt-oss-120b', messages: [{ role: 'user', content: 'hi' }] },
+    });
+
+    expect(status).toBe(200);
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(String(url)).toContain('openrouter.ai');
+    const sent = JSON.parse(String(init?.body));
+    expect(sent.model).toBe('openrouter/free');
+    expect(sent.provider).toEqual({ data_collection: 'deny' });
+  });
+
+  it('does not send OpenRouter-only settings to other providers', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test-groq');
+    mockUpstreams([{ status: 200, body: okBody('from groq') }]);
+
+    await call('ai/chat', { ...AUTHED, body: { messages: [{ role: 'user', content: 'hi' }] } });
+
+    const sent = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(sent).not.toHaveProperty('provider');
+  });
+
   it('fails over to the next provider when the first returns 429', async () => {
     vi.stubEnv('GROQ_API_KEY', 'test-groq');
     vi.stubEnv('CEREBRAS_API_KEY', 'test-cerebras');

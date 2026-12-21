@@ -245,7 +245,7 @@ const AmbientPlayer: React.FC = () => {
 
   return (
     <div
-      className={`fixed bottom-6 right-6 z-50 transition-all duration-300 ${isMinimized ? "w-auto" : "w-80"}`}
+      className={`fixed bottom-clear right-4 z-50 transition-all duration-300 sm:right-6 ${isMinimized ? "w-auto" : "w-80 max-w-[calc(100vw-2rem)]"}`}
     >
       <audio
         ref={audioRef}

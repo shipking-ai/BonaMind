@@ -1,5 +1,6 @@
 import {
-  LINNEA_SYSTEM_PROMPT, LinneaError, linneaErrorLine, linneaOpening, streamLinnea,
+  FOLLOW_UP_RULES, LINNEA_SYSTEM_PROMPT, LinneaError, linneaErrorLine, linneaOpening, linneaOpeningFollowUps,
+  splitFollowUps, streamLinnea, withFollowUps,
   type Card, type FetchLike, type LinneaErrorKind, type LinneaMessage,
 } from '@bonamind/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,6 +13,8 @@ export interface ChatItem {
   text: string;
   state: 'streaming' | 'done' | 'error';
   errorKind?: LinneaErrorKind;
+  /** What Prof. Linnea suggests the student could say next. */
+  followUps?: string[];
 }
 
 export type StreamFn = (opts: { messages: LinneaMessage[]; signal?: AbortSignal }) => AsyncGenerator<string>;
@@ -48,10 +51,10 @@ function defaultStream(): StreamFn {
 
 function toApi(items: ChatItem[]): LinneaMessage[] {
   return [
-    { role: 'system', content: LINNEA_SYSTEM_PROMPT },
+    { role: 'system', content: `${LINNEA_SYSTEM_PROMPT}\n\n${FOLLOW_UP_RULES}` },
     ...items
       .filter((m) => m.state !== 'error' && m.text.trim())
-      .map((m): LinneaMessage => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+      .map((m): LinneaMessage => ({ role: m.role === 'user' ? 'user' : 'assistant', content: withFollowUps(m.text, m.followUps) })),
   ];
 }
 
@@ -68,7 +71,7 @@ export function useLinneaChat(opts: {
 }) {
   const { userId, firstName, weak } = opts;
   const [messages, setMessages] = useState<ChatItem[]>(
-    () => kvGet<ChatItem[]>(threadKey(userId)) ?? [{ id: nextId(), role: 'linnea', text: linneaOpening(weak, firstName), state: 'done' }],
+    () => kvGet<ChatItem[]>(threadKey(userId)) ?? [{ id: nextId(), role: 'linnea', text: linneaOpening(weak, firstName), followUps: linneaOpeningFollowUps(weak), state: 'done' }],
   );
   const [streaming, setStreaming] = useState(false);
   const live = useRef<AbortController | null>(null);
@@ -98,6 +101,7 @@ export function useLinneaChat(opts: {
     // A reply that goes quiet for SILENCE_MS is abandoned with a retry,
     // instead of leaving "Thinking…" up forever.
     let stalled = false;
+    let raw = '';
     let silence: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       clearTimeout(silence);
@@ -108,10 +112,11 @@ export function useLinneaChat(opts: {
       for await (const token of streamRef.current({ messages: toApi(history), signal: ctrl.signal })) {
         if (ctrl.signal.aborted) break;
         arm();
-        update({ text: reply.text + token });
+        raw += token;
+        update({ text: splitFollowUps(raw).text });
       }
       if (stalled) throw new LinneaError('busy', 'no reply');
-      if (!ctrl.signal.aborted) update({ state: 'done' });
+      if (!ctrl.signal.aborted) update({ state: 'done', followUps: splitFollowUps(raw).followUps });
     } catch (e) {
       if (!stalled && (isAbort(e) || ctrl.signal.aborted)) {
         // The sheet closed: keep whatever arrived, add no error line.

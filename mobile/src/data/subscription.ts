@@ -69,10 +69,9 @@ export async function startCheckout(token: string, priceId: string): Promise<str
   throw new Error('Could not start checkout.');
 }
 
-/** A Stripe billing-portal URL; only valid for the caller's own customer. */
-export async function startPortal(token: string, customerId: string): Promise<string> {
-  if (!customerId) throw new Error('No billing account found on this login — upgrade first.');
-  const data = await post(token, '/api/stripe/portal', { customerId });
+/** A Stripe billing-portal URL; the server finds the caller's own subscription. */
+export async function startPortal(token: string): Promise<string> {
+  const data = await post(token, '/api/stripe/portal', {});
   if (typeof data.url === 'string') return data.url;
   throw new Error('Could not open the billing portal.');
 }

@@ -193,7 +193,7 @@ export default function AdminSettingsPage() {
 
         {showForm && (
           <div className="mb-4 p-4 rounded-xl border border-[#7C3AED]/30 bg-[#7C3AED]/[0.04] space-y-3">
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block">
                 <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider">Code (optional — auto if blank)</span>
                 <input value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
@@ -207,7 +207,7 @@ export default function AdminSettingsPage() {
                   className="mt-1 w-full px-3 py-2 bg-[#1A1A24] border border-[#2A2A3A] rounded-xl text-xs text-white focus:outline-none focus:border-[#7C3AED]/50" />
               </label>
             </div>
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="block">
                 <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider">Discount type</span>
                 <select value={kind} onChange={e => setKind(e.target.value as 'percent' | 'amount')}

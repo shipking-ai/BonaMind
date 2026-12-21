@@ -128,6 +128,42 @@ describe('speaking with an AI voice', () => {
     expect(native.speak).toHaveBeenCalledTimes(1);
   });
 
+  it('sends words, not symbols, ending in a full stop', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob(['wav']) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await speak('**Closure**', { voice: 'ai:hannah' });
+
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body)).text).toBe('Closure.');
+  });
+
+  it('new speech stops the clip that is still playing', async () => {
+    const paused: string[] = [];
+    class LongAudio extends FakeAudio {
+      play() {
+        FakeAudio.played.push(this.src);
+        return Promise.resolve(); // never ends by itself
+      }
+      pause() {
+        paused.push(this.src);
+        this.onpause?.();
+      }
+    }
+    vi.stubGlobal('Audio', LongAudio);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob(['wav']) })));
+
+    const front = speak('The question', { voice: 'ai:hannah' });
+    await vi.waitFor(() => expect(FakeAudio.played).toHaveLength(1));
+    const back = speak('The answer', { voice: 'ai:hannah' });
+
+    await expect(front).resolves.toEqual({ interrupted: true });
+    expect(paused).toEqual([FakeAudio.played[0]]);
+    await vi.waitFor(() => expect(FakeAudio.played).toHaveLength(2));
+    stopSpeaking();
+    await back;
+  });
+
   it('a stop ends AI playback as interrupted', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

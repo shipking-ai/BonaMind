@@ -360,6 +360,8 @@ export default function AIChatPage() {
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
+    // An empty chat opens at its greeting, not at the end of the suggestions.
+    if (chat.messages.length === 0) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chat.messages.length, chat.isStreaming]);
 
@@ -515,7 +517,6 @@ export default function AIChatPage() {
         onSendPrompt={chat.sendMessage}
         onAbort={chat.abort}
         onNewChat={chat.clearMessages}
-        onSaveCard={chat.saveCard}
         onAnswerQuiz={chat.answerQuiz}
         decks={decks}
         selectedDeckId={selectedDeck?.id ?? ""}
@@ -563,7 +564,7 @@ export default function AIChatPage() {
         </div>
 
         {/* Header */}
-        <div className="android-chat-header relative z-10 flex items-center justify-between px-6 py-3 border-b border-[#2A2A3A]/50 shrink-0">
+        <div className="android-chat-header relative z-30 flex items-center justify-between gap-3 safe-gutter sm:[--gutter:1.5rem] py-3 border-b border-[#2A2A3A]/50 shrink-0">
           <div className="flex items-center gap-3">
             {!workspace && (
               <button
@@ -574,7 +575,7 @@ export default function AIChatPage() {
               </button>
             )}
             <div className="flex items-center gap-2.5">
-              <div className="relative" data-chat-tour="avatar">
+              <div className="relative shrink-0" data-chat-tour="avatar">
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#7C3AED] via-[#EC4899] to-[#06B6D4] flex items-center justify-center shadow-lg shadow-violet-500/20">
                   <ProfLinnea
                     variant={chat.isStreaming ? "thinking" : "badge"}
@@ -623,7 +624,7 @@ export default function AIChatPage() {
               {showOverflow && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowOverflow(false)} />
-                  <div className="absolute right-0 top-10 z-50 w-72 p-3 rounded-2xl bg-[#111118] border border-[#2A2A3A] shadow-2xl shadow-black/50">
+                  <div className="absolute right-0 max-sm:-right-11 top-10 z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-13rem)] overflow-y-auto overscroll-contain p-3 rounded-2xl bg-[#111118] border border-[#2A2A3A] shadow-2xl shadow-black/50">
                     {/* Voice OUT */}
                     <button
                       onClick={() => {
@@ -786,7 +787,7 @@ export default function AIChatPage() {
         {/* Messages area */}
         <div
           ref={chatContainerRef}
-          className="android-chat-messages flex-1 overflow-y-auto relative z-10 px-6 py-6"
+          className="android-chat-messages flex-1 overflow-y-auto relative z-10 safe-gutter [--gutter:1.5rem] py-6"
         >
           <div className="max-w-3xl mx-auto">
             {chat.messages.length === 0 && chat.mode === "companion" ? (
@@ -990,7 +991,7 @@ export default function AIChatPage() {
                     <ChatMessage
                       key={msg.id}
                       message={msg}
-                      onSaveCard={chat.saveCard}
+                      onSaveCard={(_id, term, definition) => handleMakeCard(term, definition)}
                       isStreaming={chat.isStreaming}
                       onAnswerQuiz={chat.answerQuiz}
                     />
@@ -1003,36 +1004,32 @@ export default function AIChatPage() {
         </div>
 
         {/* Jump to latest button */}
+        <div className="relative z-20 h-0 shrink-0">
         <AnimatePresence>
-          {showJumpToBottom && (
+          {showJumpToBottom && hasMessages && (
             <motion.button
               initial={{ opacity: 0, y: 10, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.9 }}
               onClick={scrollToBottom}
-              className="absolute bottom-32 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#1A1A24] border border-[#2A2A3A] text-[#8A8AA3] text-xs font-medium hover:text-[#F0EFFE] hover:border-[#7C3AED]/40 transition-all shadow-lg backdrop-blur-sm flex items-center gap-2"
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-2 rounded-full bg-[#1A1A24] border border-[#2A2A3A] text-[#8A8AA3] text-xs font-medium hover:text-[#F0EFFE] hover:border-[#7C3AED]/40 transition-all shadow-lg backdrop-blur-sm flex items-center gap-2"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] animate-pulse" />
               Jump to latest
             </motion.button>
           )}
         </AnimatePresence>
+        </div>
 
         {/* Suggested prompts (shown after messages, before input) */}
         {hasMessages && !chat.isStreaming && (
-          <div className="relative z-10 px-6 pb-1" data-chat-tour="prompts">
-            <SuggestedPrompts
-              mode={chat.mode}
-              onSelect={chat.sendMessage}
-              deckName={context.deckName}
-              currentCardTerm={context.currentCard?.term}
-              messages={chat.messages}
-            />
+          <div className="relative z-10 safe-gutter [--gutter:1.5rem] pb-1 short:hidden" data-chat-tour="prompts">
+            <SuggestedPrompts messages={chat.messages} onSelect={chat.sendMessage} />
           </div>
         )}
 
         {/* Input area */}
-        <div className="android-chat-composer relative z-10 p-4 sm:p-6 border-t border-[#2A2A3A]/50 shrink-0 bg-gradient-to-t from-[#0A0A0F] via-[#0A0A0F] to-transparent">
+        <div className="android-chat-composer relative z-10 safe-gutter sm:[--gutter:1.5rem] py-4 sm:py-6 short:py-2 border-t border-[#2A2A3A]/50 shrink-0 bg-gradient-to-t from-[#0A0A0F] via-[#0A0A0F] to-transparent">
           <div className="max-w-3xl mx-auto">
             <div className="relative group/input">
               {/* Glow on focus */}
@@ -1070,7 +1067,7 @@ export default function AIChatPage() {
                         : "Speak your question"
                   }
                   aria-pressed={mic.isActive || sr.isListening}
-                  className={`m-2 w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                  className={`mx-1 sm:mx-2 my-2 w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all ${
                     mic.isActive || sr.isListening
                       ? "bg-[#7C3AED] text-white shadow-[0_0_15px_rgba(124,58,237,0.4)]"
                       : "bg-[#1A1A24] border border-[#2A2A3A] text-[#A8A8C0] hover:text-[#F0EFFE] hover:border-[#7C3AED]/40"
@@ -1083,7 +1080,7 @@ export default function AIChatPage() {
                 {chat.isStreaming ? (
                   <button
                     onClick={() => chat.abort()}
-                    className="m-2 w-11 h-11 rounded-xl bg-red-500/10 border border-red-500/25 text-red-400 flex items-center justify-center hover:bg-red-500/20 transition-all shrink-0 animate-[pulse_2.4s_ease-in-out_infinite] shadow-[0_0_14px_rgba(239,68,68,0.18)]"
+                    className="mx-1 sm:mx-2 my-2 w-11 h-11 rounded-xl bg-red-500/10 border border-red-500/25 text-red-400 flex items-center justify-center hover:bg-red-500/20 transition-all shrink-0 animate-[pulse_2.4s_ease-in-out_infinite] shadow-[0_0_14px_rgba(239,68,68,0.18)]"
                     title="Stop generating"
                   >
                     <Square size={14} fill="currentColor" />
@@ -1092,7 +1089,7 @@ export default function AIChatPage() {
                   <button
                     onClick={handleSend}
                     disabled={!input.trim()}
-                    className={`m-2 w-11 h-11 rounded-xl flex items-center justify-center transition-all shrink-0 ${
+                    className={`mx-1 sm:mx-2 my-2 w-11 h-11 rounded-xl flex items-center justify-center transition-all shrink-0 ${
                       input.trim()
                         ? "bg-[#7C3AED] text-white hover:bg-[#6D28D9] shadow-[0_0_15px_rgba(124,58,237,0.3)]"
                         : "bg-[#1A1A24] text-[#3A3A4F] border border-[#2A2A3A]"
