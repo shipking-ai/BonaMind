@@ -49,7 +49,8 @@ export function isAiVoice(choice: string | undefined): boolean {
 export function splitForSpeech(text: string, max = MAX_CLIP_CHARS): string[] {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!clean) return [];
-  const sentences = clean.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [clean];
+  // Only at punctuation followed by a space: "3.14" is one number.
+  const sentences = clean.split(/(?<=[.!?])\s+/);
   const clips: string[] = [];
   let current = '';
 
@@ -187,7 +188,8 @@ export async function playAiVoice(
   { rate = 1, isCurrent }: { rate?: number; isCurrent: () => boolean },
 ): Promise<{ interrupted: boolean }> {
   const voice = choice.slice(AI_VOICE_PREFIX.length);
-  const clips = splitForSpeech(text);
+  // The model drifts on a bare word or two; a full stop settles it.
+  const clips = splitForSpeech(/[.!?]$/.test(text) ? text : `${text}.`);
   if (clips.length === 0) return { interrupted: false };
   if (aiVoiceTemporarilyUnavailable()) throw new Error('ai voice unavailable');
 

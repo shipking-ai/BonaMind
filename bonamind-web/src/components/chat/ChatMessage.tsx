@@ -21,7 +21,7 @@ interface Props {
 
 /**
  * Lightweight markdown renderer — no dependencies needed.
- * Handles: bold, italic, inline code, code blocks, headers, lists, blockquotes, links.
+ * Handles: bold, italic, inline code, code blocks, headers, lists, blockquotes.
  */
 export function renderMarkdown(text: string): React.ReactNode[] {
   // Step 1: Extract code blocks first to protect them from paragraph splitting
@@ -120,48 +120,34 @@ export function renderMarkdown(text: string): React.ReactNode[] {
   }).filter(Boolean);
 }
 
-/** Render inline markdown: bold, italic, code, links */
+/** The first of: `code`, **bold**, *italic*. Bold and italic must hug their text, so "2 * 3" is a sum. */
+const INLINE_MARK = /`([^`]+)`|\*\*(?!\s)([\s\S]*?[^\s*])\*\*|\*(?![\s*])([^*]*[^\s*])\*/;
+
+/** Render inline markdown: bold, italic, code */
 function renderInline(text: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
   let remaining = text;
   let key = 0;
 
-  while (remaining) {
-    // Inline code
-    const codeMatch = remaining.match(/^(.*?)`([^`]+)`/);
-    if (codeMatch) {
-      if (codeMatch[1]) parts.push(<span key={key++}>{codeMatch[1]}</span>);
+  // Take whichever mark comes first, wherever it is. Trying one kind of mark
+  // at a time printed the others raw, and nothing matched after a line break.
+  for (let mark = INLINE_MARK.exec(remaining); mark; mark = INLINE_MARK.exec(remaining)) {
+    if (mark.index > 0) parts.push(<span key={key++}>{remaining.slice(0, mark.index)}</span>);
+    const [whole, code, bold, italic] = mark;
+    if (code !== undefined) {
       parts.push(
         <code key={key++} className="px-1.5 py-0.5 rounded-md bg-[#1A1A24] border border-[#2A2A3A] text-[#EC4899] text-[13px] font-mono">
-          {codeMatch[2]}
+          {code}
         </code>
       );
-      remaining = remaining.slice(codeMatch[0].length);
-      continue;
+    } else if (bold !== undefined) {
+      parts.push(<strong key={key++} className="font-semibold text-[#F0EFFE]">{renderInline(bold)}</strong>);
+    } else {
+      parts.push(<em key={key++} className="italic text-[#A8A8C0]">{renderInline(italic)}</em>);
     }
-
-    // Bold
-    const boldMatch = remaining.match(/^(.*?)\*\*([^*]+)\*\*/);
-    if (boldMatch) {
-      if (boldMatch[1]) parts.push(<span key={key++}>{boldMatch[1]}</span>);
-      parts.push(<strong key={key++} className="font-semibold text-[#F0EFFE]">{boldMatch[2]}</strong>);
-      remaining = remaining.slice(boldMatch[0].length);
-      continue;
-    }
-
-    // Italic
-    const italicMatch = remaining.match(/^(.*?)\*([^*]+)\*/);
-    if (italicMatch) {
-      if (italicMatch[1]) parts.push(<span key={key++}>{italicMatch[1]}</span>);
-      parts.push(<em key={key++} className="italic text-[#A8A8C0]">{italicMatch[2]}</em>);
-      remaining = remaining.slice(italicMatch[0].length);
-      continue;
-    }
-
-    // No more matches — push rest
-    parts.push(<span key={key}>{remaining}</span>);
-    break;
+    remaining = remaining.slice(mark.index + whole.length);
   }
+  if (remaining) parts.push(<span key={key}>{remaining}</span>);
 
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }

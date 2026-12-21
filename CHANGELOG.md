@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - pages and buttons keep clear of the notch and the home bar
 - **Windows app** windows can be made much smaller (500 x 480), so BonaMind can
   sit beside another app on a laptop screen
+- **Memory sparks** say what is on the card. The AI voice made things up when a
+  card had symbols or code in it; cards are now turned into plain words first
+- **Read-aloud** stops when you reveal, rate or close a card, instead of talking
+  over the next one
+- **Prof. Linnea's messages** show bold, italic and code properly instead of
+  leaving `**` and backticks in the text
 
 ## [2.3.8] - 2026-12-16
 

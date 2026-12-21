@@ -16,7 +16,7 @@ import { Volume2, Eye } from '@/components/icons';
 import { useDashboardWorkspace } from '../../contexts/DashboardWorkspaceContext';
 import { Rating } from '../../types';
 import { rateCard } from '../../services/study/rateCard';
-import { speak, isSpeechOutputAvailable } from '../../services/voice/speechOutput';
+import { speak, stopSpeaking, isSpeechOutputAvailable } from '../../services/voice/speechOutput';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import { analyticsService } from '../../services/analytics/analyticsService';
 import { recordSpark } from '../../services/memory/sparkScheduler';
@@ -41,12 +41,21 @@ export default function SparkReviewPage() {
     [workspace?.cards, cardId],
   );
 
-  // Speak the prompt on arrival — the "voice-first" spark.
+  const shown = !card ? '' : revealed ? card.back || card.answer || '' : card.front || card.question || '';
+
+  // Say what is on screen — the prompt on arrival (the "voice-first" spark),
+  // the answer on reveal. Keyed on the text, not the card object: rating or
+  // syncing replaces that object, which used to read the card out again.
   useEffect(() => {
-    if (!card || !isSpeechOutputAvailable()) return;
+    if (!shown || !isSpeechOutputAvailable()) return;
+    let current = true;
     setSpeaking(true);
-    void speak(card.front || card.question || '').finally(() => setSpeaking(false));
-  }, [card]);
+    void speak(shown).catch(() => {}).finally(() => { if (current) setSpeaking(false); });
+    return () => {
+      current = false;
+      stopSpeaking();
+    };
+  }, [cardId, shown]);
 
   const grade = async (rating: Rating) => {
     if (!card) return;
@@ -93,7 +102,7 @@ export default function SparkReviewPage() {
         ) : (
           <>
             <p className="text-base font-medium leading-relaxed text-white">
-              {revealed ? card.back || card.answer || '—' : card.front || card.question || '—'}
+              {shown || '—'}
             </p>
 
             {!revealed ? (
