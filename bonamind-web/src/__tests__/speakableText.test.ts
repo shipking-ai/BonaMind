@@ -30,6 +30,7 @@ describe('speakableText', () => {
     ['blanks', 'The ____ is the powerhouse', 'The blank is the powerhouse'],
     ['snake case', 'user_id', 'user id'],
     ['emoji', 'Great job 🎉', 'Great job'],
+    ['emoji with a skin tone', 'Great job 👍🏽', 'Great job'],
     ['nothing speakable', '** **', ''],
   ])('%s', (_name, input, expected) => {
     expect(speakableText(input)).toBe(expected);

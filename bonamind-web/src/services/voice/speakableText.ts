@@ -118,7 +118,7 @@ export function speakableText(text: string): string {
     .replace(/["“”`~#\\^_*<>=]/g, ' ')
     // Quote marks, keeping the apostrophes inside words.
     .replace(/(^|[^\p{L}\p{N}])['‘’]+|['‘’]+(?![\p{L}\p{N}])/gu, '$1 ')
-    .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, ' ')
+    .replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f/gu, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s+([.,!?:])/g, '$1')
     .replace(/,(?:\s*,)+/g, ',')
