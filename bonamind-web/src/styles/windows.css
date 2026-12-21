@@ -367,10 +367,22 @@ html.platform-desktop[data-reduce-motion="true"] {
   white-space: nowrap;
 }
 
+/* A long course name wraps, even one long word, so the table never grows
+   past its panel when text is larger than Segoe UI at 100%. */
+.win-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
 /* A narrow window keeps the course and its counts, and drops the date. */
 @media (max-width: 620px) {
   .win-table .win-when {
     display: none;
+  }
+
+  .win-table th,
+  .win-table td {
+    padding-right: 8px;
+    padding-left: 8px;
   }
 }
 
@@ -408,6 +420,17 @@ html.platform-desktop[data-reduce-motion="true"] {
   width: 180px;
   flex-shrink: 0;
   color: var(--win-text-muted);
+}
+
+.win-field > :not(.win-field-label) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .win-field-label {
+    width: 100px;
+  }
 }
 
 /* ── Menus and dialogs ─────────────────────────────────────────────────── */
