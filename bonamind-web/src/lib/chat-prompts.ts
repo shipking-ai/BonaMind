@@ -21,6 +21,7 @@
 export type ChatMode = 'study' | 'companion';
 
 export type { ProfLinneaPersonality } from './profLinneaPersonality';
+import { FOLLOW_UP_RULES } from '@bonamind/core';
 import { type ProfLinneaPersonality, getPersonalityPromptModifier } from './profLinneaPersonality';
 import type { ConceptWeakness } from './conceptModel';
 
@@ -230,6 +231,9 @@ export function buildSystemPrompt(context: PromptContext): string {
   if (context.mode === 'companion') {
     lines.push('REFUSAL GUARDRAILS: You may reference ONLY the PRIOR CONVERSATION MEMORY block above — never claim to remember anything beyond it. NEVER invent FSRS numbers — only use what\'s listed above. NEVER fake quiz answers or emit save_card blocks.');
   }
+
+  lines.push('');
+  lines.push(FOLLOW_UP_RULES);
 
   return lines.join('\n');
 }

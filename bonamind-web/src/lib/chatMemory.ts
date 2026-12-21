@@ -7,6 +7,7 @@
  * session and renders a compact, prompt-safe summary so Linnea can reference
  * what the student worked on before — without claiming memory it doesn't have.
  */
+import { splitFollowUps } from '@bonamind/core';
 import type { Message } from '../hooks/useAIChat';
 
 export const SESSION_STORAGE_KEY = 'bonamind.aurachat.sessions.v1';
@@ -80,7 +81,7 @@ export function buildPriorSessionMemory(): string | undefined {
 
   for (const m of msgs) {
     const speaker = m.role === 'assistant' ? 'Linnea' : 'Student';
-    lines.push(`${speaker}: ${excerpt(m.rawContent || m.content)}`);
+    lines.push(`${speaker}: ${excerpt(splitFollowUps(m.rawContent || m.content).text)}`);
   }
 
   return lines.join('\n');
