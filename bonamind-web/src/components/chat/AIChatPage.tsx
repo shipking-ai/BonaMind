@@ -517,7 +517,6 @@ export default function AIChatPage() {
         onSendPrompt={chat.sendMessage}
         onAbort={chat.abort}
         onNewChat={chat.clearMessages}
-        onSaveCard={chat.saveCard}
         onAnswerQuiz={chat.answerQuiz}
         decks={decks}
         selectedDeckId={selectedDeck?.id ?? ""}
@@ -992,7 +991,7 @@ export default function AIChatPage() {
                     <ChatMessage
                       key={msg.id}
                       message={msg}
-                      onSaveCard={chat.saveCard}
+                      onSaveCard={(_id, term, definition) => handleMakeCard(term, definition)}
                       isStreaming={chat.isStreaming}
                       onAnswerQuiz={chat.answerQuiz}
                     />

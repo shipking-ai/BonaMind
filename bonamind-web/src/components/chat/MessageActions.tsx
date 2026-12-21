@@ -5,12 +5,12 @@ import { Copy, Check, ThumbsUp, ThumbsDown, RotateCcw, PlusCircle } from '@/comp
 interface Props {
   /** Plain text content to copy on Copy-click. */
   copyText: string;
-  /** Show a "Save as card" button when hasSaveCard is true. */
-  hasSaveCard?: boolean;
-  /** Already saved? Suppresses the save button and shows a ✓ Saved chip. */
-  saved?: boolean;
+  /** Terms of the cards Prof. Linnea proposed; one save button each. */
+  saveCards?: string[];
+  /** Which of those are saved: their buttons become a ✓ Saved chip. */
+  saved?: number[];
   /** Click handlers. Each is wired up to whatever the parent already does. */
-  onSaveCard?: () => void;
+  onSaveCard?: (index: number) => void;
   onRegenerate?: () => void;
   /** Optional thumbs-up/thumbs-down feedback hooks. */
   onFeedback?: (kind: 'up' | 'down') => void;
@@ -31,8 +31,8 @@ interface Props {
  */
 export default function MessageActions({
   copyText,
-  hasSaveCard,
-  saved,
+  saveCards = [],
+  saved = [],
   onSaveCard,
   onRegenerate,
   onFeedback,
@@ -84,19 +84,22 @@ export default function MessageActions({
         icon={copied ? <Check size={10} className="text-emerald-400" /> : <Copy size={10} />}
         onClick={handleCopy}
       />
-      {hasSaveCard && !saved && onSaveCard && (
-        <ActionChip
-          label="Save as card"
-          icon={<PlusCircle size={10} className="text-violet-400" />}
-          onClick={onSaveCard}
-          accent="violet"
-        />
-      )}
-      {saved && (
-        <span className="flex items-center gap-1 px-2 py-1 text-[10px] text-emerald-400">
-          <Check size={10} /> Saved
-        </span>
-      )}
+      {onSaveCard &&
+        saveCards.map((term, i) =>
+          saved.includes(i) ? (
+            <span key={i} className="flex items-center gap-1 px-2 py-1 text-[10px] text-emerald-400">
+              <Check size={10} /> {saveCards.length > 1 ? `Saved “${term}”` : 'Saved'}
+            </span>
+          ) : (
+            <ActionChip
+              key={i}
+              label={saveCards.length > 1 ? `Save “${term}”` : 'Save as card'}
+              icon={<PlusCircle size={10} className="text-violet-400" />}
+              onClick={() => onSaveCard(i)}
+              accent="violet"
+            />
+          ),
+        )}
       {onRegenerate && (
         <ActionChip
           label="Regenerate"

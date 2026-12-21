@@ -89,7 +89,7 @@ describe('the iPhone layout', () => {
   const props = {
     messages: [message({ id: 'u', role: 'user', content: 'What is const?' }), message({ content: 'It is fixed.', followUps: ['Can const objects change?'] })],
     isStreaming: false, input: '', setInput: () => {}, onSend: () => {}, onSendPrompt: vi.fn(), onAbort: () => {},
-    onNewChat: () => {}, onSaveCard: () => {}, onAnswerQuiz: () => {}, onMakeCard: async () => true, decks: [],
+    onNewChat: () => {}, onAnswerQuiz: () => {}, onMakeCard: async () => true, decks: [],
     selectedDeckId: '', onSelectDeck: () => {}, starters: [], listening: false, liveTranscript: '', onToggleMic: () => {},
     onHoldStart: () => {}, onHoldEnd: () => {}, speaking: false, onToggleSpeaking: () => {}, voicePlaying: false,
   };

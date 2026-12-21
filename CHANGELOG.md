@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   none after the first message, now shows them too
 
 ### Fixed
+- **Quizzes in chat** can be tapped. Prof. Linnea's A) to D) questions were
+  never picked up, and numbered lists could be mistaken for one. A tapped
+  answer is only marked right or wrong once she has checked it
+- **Flashcards Prof. Linnea suggests** can all be saved to your deck. When she
+  suggested two or three, the extra ones showed up as code in her message, and
+  the save button did nothing
 - **AI answers** can fall back to OpenRouter's free models again; the ones named
   before were retired. Only models that don't train on your content are used
 - **Every screen fits every window**, from the smallest phones to large monitors,

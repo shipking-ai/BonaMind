@@ -38,6 +38,7 @@ import { IOSChoiceList, IOSSegmented, IOSSheet } from "./IOSPrimitives";
 import { iosSelection, iosSuccess, iosTap } from "./iosHaptics";
 import { useAppPreference } from "../../lib/appPreferences";
 import { followUpsFor } from "../../lib/followUps";
+import { proposedCards } from "../../lib/chatReplyParser";
 
 export type LinneaChatMode = "talk" | "notebook" | "cards";
 export const LINNEA_CHAT_MODE_KEY = "bonamind_auraChatMode";
@@ -58,7 +59,6 @@ export interface IOSChatViewProps {
   onSendPrompt: (prompt: string) => void;
   onAbort: () => void;
   onNewChat: () => void;
-  onSaveCard: (messageId: string) => void;
   onAnswerQuiz: (messageId: string, answerIndex: number) => void;
   /** Add a card to the current deck; resolves true when saved. */
   onMakeCard: (front: string, back: string) => Promise<boolean>;
@@ -462,7 +462,6 @@ function NotebookMode({
   isStreaming,
   deckTitle,
   onAnswerQuiz,
-  onSaveCard,
   onMakeCard,
   starters,
   onSendPrompt,
@@ -471,7 +470,6 @@ function NotebookMode({
   isStreaming: boolean;
   deckTitle: string;
   onAnswerQuiz: (id: string, i: number) => void;
-  onSaveCard: (id: string) => void;
   onMakeCard: (front: string, back: string) => Promise<boolean>;
   starters: IOSChatStarter[];
   onSendPrompt: (p: string) => void;
@@ -532,19 +530,7 @@ function NotebookMode({
                   onAnswer={(idx) => onAnswerQuiz(m.id, idx)}
                 />
               )}
-              {m.hasSaveCard && m.content && (
-                <button
-                  type="button"
-                  className="ios-note-save"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    iosTap();
-                    onSaveCard(m.id);
-                  }}
-                >
-                  <Plus aria-hidden /> Save Linnea&rsquo;s card
-                </button>
-              )}
+              {m.content && <ProposedCards message={m} onMakeCard={onMakeCard} />}
             </div>
           ),
         )
@@ -557,6 +543,42 @@ function NotebookMode({
         </div>
       )}
     </div>
+  );
+}
+
+/** One save button for each flashcard Linnea proposed in a reply. */
+function ProposedCards({
+  message,
+  onMakeCard,
+}: {
+  message: Message;
+  onMakeCard: (front: string, back: string) => Promise<boolean>;
+}) {
+  const cards = proposedCards(message);
+  const [saved, setSaved] = useState<number[]>([]);
+  return (
+    <>
+      {cards.map((card, i) => (
+        <button
+          key={i}
+          type="button"
+          className="ios-note-save"
+          disabled={saved.includes(i)}
+          onClick={async (e) => {
+            e.stopPropagation();
+            iosTap();
+            if (await onMakeCard(card.term, card.definition)) {
+              iosSuccess();
+              setSaved((s) => [...s, i]);
+            }
+          }}
+        >
+          {saved.includes(i) ? <Check aria-hidden /> : <Plus aria-hidden />}{" "}
+          {saved.includes(i) ? "Saved" : "Save"}{" "}
+          {cards.length > 1 ? `“${card.term}”` : "Linnea\u2019s card"}
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -724,7 +746,6 @@ export function IOSChatView(props: IOSChatViewProps) {
     onSendPrompt,
     onAbort,
     onNewChat,
-    onSaveCard,
     onAnswerQuiz,
     onMakeCard,
     decks,
@@ -855,7 +876,6 @@ export function IOSChatView(props: IOSChatViewProps) {
                 isStreaming={isStreaming}
                 deckTitle={deck?.title ?? ""}
                 onAnswerQuiz={onAnswerQuiz}
-                onSaveCard={onSaveCard}
                 onMakeCard={onMakeCard}
                 starters={starters}
                 onSendPrompt={onSendPrompt}
