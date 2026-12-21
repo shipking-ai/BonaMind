@@ -18,7 +18,7 @@ import { X, Volume2, Eye } from '@/components/icons';
 import { useDashboardWorkspace } from '../../contexts/DashboardWorkspaceContext';
 import { Card, Rating } from '../../types';
 import { reviewCard } from '../../services/study/quickReview';
-import { speak, isSpeechOutputAvailable } from '../../services/voice/speechOutput';
+import { speak, stopSpeaking, isSpeechOutputAvailable } from '../../services/voice/speechOutput';
 import { useAppPreference } from '../../lib/appPreferences';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import { analyticsService } from '../../services/analytics/analyticsService';
@@ -154,11 +154,17 @@ export function MemorySpark() {
     }
   }, [workspace?.cards, location.pathname]);
 
-  // Speak the front when a spark appears; the back on reveal.
+  const front = phase ? phase.card.front || phase.card.question || '' : '';
+  const back = phase ? phase.card.back || phase.card.answer || '' : '';
+  const shown = phase?.revealed ? back : front;
+
+  // Say exactly what the spark shows: the front when it appears, the back on
+  // reveal. The voice stops with it, so it never talks over the next screen.
   useEffect(() => {
-    if (!phase || !isSpeechOutputAvailable()) return;
-    void speak(phase.revealed ? phase.card.back : phase.card.front).catch(() => {});
-  }, [phase]);
+    if (!phase || !shown || !isSpeechOutputAvailable()) return;
+    void speak(shown).catch(() => {});
+    return () => stopSpeaking();
+  }, [phase, shown]);
 
   // Auto-dismiss after 45 s of no interaction.
   useEffect(() => {
@@ -178,9 +184,6 @@ export function MemorySpark() {
   }, [phase, dismiss]);
 
   if (!phase) return null;
-
-  const front = phase.card.front || phase.card.question || '';
-  const back = phase.card.back || phase.card.answer || '';
 
   return (
     <AnimatePresence>
@@ -209,7 +212,7 @@ export function MemorySpark() {
           </div>
 
           <p className="text-sm font-medium text-white">
-            {phase.revealed ? back || '—' : front || '—'}
+            {shown || '—'}
           </p>
 
           {!phase.revealed ? (
