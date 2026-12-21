@@ -181,7 +181,7 @@ function TwoFactorSection() {
               </div>
             </div>
             <p className="text-[#9090A8] text-xs mb-2">2. Enter the 6-digit code to confirm.</p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 type="text"
                 inputMode="numeric"
@@ -246,7 +246,7 @@ const Select = ({ value, onChange, options }: { value: string; onChange: (v: str
   <select
     value={value}
     onChange={e => onChange(e.target.value)}
-    className="bg-[#1A1A24] border border-[#2A2A3A] rounded-lg px-3 py-1.5 text-[#F0EFFE] text-xs outline-none focus:border-[#7C3AED]/50 min-w-[120px] max-w-full shrink-0"
+    className="bg-[#1A1A24] border border-[#2A2A3A] rounded-lg px-3 py-1.5 text-[#F0EFFE] text-xs outline-none focus:border-[#7C3AED]/50 min-w-[120px] max-w-full"
   >
     {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
   </select>
@@ -268,8 +268,8 @@ function SectionHeader({ icon: Icon, title, subtitle }: { icon: React.ComponentT
 
 function SettingRow({ label, desc, children }: { label: string; desc?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-2.5">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+      <div className="min-w-0 flex-1 basis-32">
         <div className="text-[#F0EFFE] text-xs">{label}</div>
         {desc && <div className="text-[#7A7A96] text-[10px] mt-0.5">{desc}</div>}
       </div>
@@ -532,7 +532,7 @@ export default function SettingsPage() {
         />
         <div className="bg-[#111118] border border-[#2A2A3A] rounded-xl p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 max-w-full">
               {editingName ? (
                 <div className="flex items-center gap-2 mb-1">
                   <input
@@ -560,7 +560,7 @@ export default function SettingsPage() {
                   >
                     {profileLoading && !workspace ? 'Loading...' : displayName}
                   </span>
-                  <button onClick={() => { setNameInput(profile?.name || ''); setEditingName(true); }} className="text-[#7A7A96] hover:text-[#8B5CF6] transition-colors">
+                  <button onClick={() => { setNameInput(profile?.name || ''); setEditingName(true); }} aria-label="Edit name" className="shrink-0 text-[#7A7A96] hover:text-[#8B5CF6] transition-colors">
                     <Pencil size={14} />
                   </button>
                 </div>
@@ -570,7 +570,7 @@ export default function SettingsPage() {
                   {workspace?.user?.plan || profile?.plan || 'Starter'}
                 </span>
               </div>
-              <p className="text-[#7A7A96] text-xs mt-1">{profile?.email || ''}</p>
+              <p className="text-[#7A7A96] text-xs mt-1 break-words">{profile?.email || ''}</p>
               {!isAndroidApp() && (
                 <button onClick={handleManageSubscription} className="text-[#8B5CF6] text-[10px] font-medium hover:text-[#7C3AED] transition-colors mt-1">
                   Manage subscription
@@ -790,7 +790,7 @@ export default function SettingsPage() {
               <>
                 <div className="border-t border-[#2A2A3A]/30" />
                 <SettingRow label="Voice" desc="Used for read-aloud and voice study">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 max-w-full items-center gap-2 [&>select]:min-w-0">
                     <Select value={ttsVoice} onChange={chooseVoice} options={voiceOptions} />
                     <button
                       type="button"

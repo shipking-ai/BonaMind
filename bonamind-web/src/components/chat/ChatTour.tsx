@@ -205,7 +205,7 @@ export default function ChatTour({ force = false }: Props) {
         animate={{ y: 0, opacity: 1, scale: 1 }}
         exit={{ y: 24, opacity: 0, scale: 0.96 }}
         transition={{ type: "spring", stiffness: 280, damping: 28 }}
-        className="fixed left-1/2 top-1/2 z-[1001] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#2A2A3A] bg-[#0E0E15] p-6 shadow-[0_25px_60px_-12px_rgba(0,0,0,0.7)]"
+        className="fixed left-1/2 top-1/2 z-[1001] max-h-[calc(100dvh-2rem)] w-[92vw] max-w-md overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#2A2A3A] bg-[#0E0E15] p-6 shadow-[0_25px_60px_-12px_rgba(0,0,0,0.7)]"
         role="document"
       >
         {/* Header row */}

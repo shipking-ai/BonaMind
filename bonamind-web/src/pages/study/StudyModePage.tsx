@@ -53,7 +53,7 @@ import {
   WindowsStudySession,
   studyDesign,
 } from '../../components/windows/WindowsStudySession';
-import type { AppPlatform } from '../../lib/platform';
+import { isDesktopApp, type AppPlatform } from '../../lib/platform';
 import { speak as speakAloud, stopSpeaking } from '../../services/voice/speechOutput';
 
 // The interval under each button is computed per card (previewIntervals).
@@ -63,6 +63,9 @@ const RATING_BTNS = [
   { label: 'Good', rating: Rating.GOOD, color: 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border-emerald-500/20' },
   { label: 'Easy', rating: Rating.EASY, color: 'bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border-blue-500/20' },
 ];
+
+/** More cards than this and a dot each would be wider than the window. */
+const MAX_PROGRESS_DOTS = 20;
 
 const KEY_MAP: Record<string, string> = {
   'Again': '1',
@@ -76,7 +79,7 @@ const RatingButton = ({ label, rating, interval, color, onRate, showInterval = t
 }) => (
   <motion.button
     onClick={() => onRate(rating)}
-    className={`flex-1 px-4 py-3 rounded-xl border text-xs font-medium ${color} flex flex-col items-center gap-0.5`}
+    className={`flex-1 min-w-0 px-2 py-3 sm:px-4 short:py-2 rounded-xl border text-xs font-medium ${color} flex flex-col items-center gap-0.5`}
     whileHover={{ scale: 1.05 }}
     whileTap={{ scale: 0.95 }}
   >
@@ -533,6 +536,9 @@ export default function StudyModePage() {
       toast.success('Study session complete!', {
         description: `${cardsReviewed} cards reviewed in ${deck?.title || 'deck'}`,
         duration: 5000,
+        // The summary's buttons are at the bottom, where toasts normally go;
+        // the Windows app has them in its command bar at the top.
+        position: isDesktopApp() ? undefined : 'top-center',
       });
       setCompleted(true);
       // Finishing the queue is the one genuinely celebratory beat in the
@@ -801,7 +807,7 @@ export default function StudyModePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0F] flex flex-col relative">
+    <div className="min-h-screen bg-[#0A0A0F] flex flex-col relative overflow-x-clip safe-pt safe-gutter [--gutter:0px]">
       <VideoBackground name="study-session" opacity={0.3} />
 
       {/* Multiplayer Study banner — opt-in party mode. Mounts at top of study
@@ -810,12 +816,12 @@ export default function StudyModePage() {
       {/* Sits above the session so a mid-study disconnect is visible without
           the user having to notice something is wrong. Renders nothing while
           online. */}
-      <div className="px-6 pt-3 empty:hidden">
+      <div className="px-4 pt-3 empty:hidden sm:px-6">
         <OfflineBanner />
       </div>
 
       {deck?.id && (
-        <div className="px-6 pt-3">
+        <div className="px-4 pt-3 sm:px-6">
           <MultiplayerStudyBanner
             state={presence}
             onToggleJoin={() => setPresenceJoined(j => !j)}
@@ -826,24 +832,30 @@ export default function StudyModePage() {
       )}
 
       {/* Top bar */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-[#2A2A3A]/50">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-b border-[#2A2A3A]/50 sm:px-6">
+        <div className="flex min-w-0 max-w-full items-center gap-4">
           <button onClick={() => navigate('/dashboard/study')}
-            className="w-8 h-8 rounded-lg bg-[#111118] border border-[#2A2A3A] flex items-center justify-center text-[#7A7A96] hover:text-[#F0EFFE] transition-colors text-sm"
+            className="w-8 h-8 shrink-0 rounded-lg bg-[#111118] border border-[#2A2A3A] flex items-center justify-center text-[#7A7A96] hover:text-[#F0EFFE] transition-colors text-sm"
           ><X size={14} /></button>
-          <span className="text-[#F0EFFE] text-sm font-medium">{deck?.title || 'Study'}</span>
+          <span className="min-w-0 truncate text-[#F0EFFE] text-sm font-medium" title={deck?.title}>{deck?.title || 'Study'}</span>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Progress dots */}
-          <div className="flex items-center gap-1">
-            {studyCards.map((_, i) => (
-              <div key={i} className={`w-2 h-2 rounded-full transition-all duration-200 ${
-                i < index ? 'bg-emerald-500' : i === index ? 'bg-[#7C3AED]' : 'bg-[#2A2A3A]'
-              }`} />
-            ))}
-          </div>
-          <span className="text-[#7A7A96] text-xs">{index + 1} / {studyCards.length}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Progress: a dot per card while they fit, a bar once they don't */}
+          {studyCards.length <= MAX_PROGRESS_DOTS ? (
+            <div className="hidden items-center gap-1 sm:flex">
+              {studyCards.map((_, i) => (
+                <div key={i} className={`w-2 h-2 rounded-full transition-all duration-200 ${
+                  i < index ? 'bg-emerald-500' : i === index ? 'bg-[#7C3AED]' : 'bg-[#2A2A3A]'
+                }`} />
+              ))}
+            </div>
+          ) : (
+            <div className="hidden h-2 w-32 overflow-hidden rounded-full bg-[#2A2A3A] sm:block">
+              <div className="h-full bg-emerald-500 transition-all duration-200" style={{ width: `${(index / studyCards.length) * 100}%` }} />
+            </div>
+          )}
+          <span className="whitespace-nowrap text-[#7A7A96] text-xs">{index + 1} / {studyCards.length}</span>
           <Zap size={14} className="text-amber-400" />
           <span id="xp-counter" className="text-amber-400 text-xs tabular-nums">{displayedXP}</span>              {/* Study timer — elapsed time since session start */}
           <div className="flex items-center gap-1.5 text-[#7A7A96] text-[11px] tabular-nums">
@@ -938,7 +950,7 @@ export default function StudyModePage() {
       </div>
 
       {/* Card area */}
-      <div className="flex-1 flex items-center justify-center p-6" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 short:py-4" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
         {/* Radial violet spotlight behind card */}
         <div className="absolute w-[600px] h-[600px] rounded-full bg-gradient-radial from-violet-500/8 via-violet-500/3 to-transparent pointer-events-none" style={{ filter: 'blur(60px)' }} />
 
@@ -986,7 +998,7 @@ export default function StudyModePage() {
             >
             <div
               ref={cardRef}
-              className="flashcard-paper relative w-[500px] max-w-[90vw] min-h-[340px] rounded-[8px] pointer-events-auto cursor-pointer select-none overflow-hidden transition-transform duration-75 ease-out"
+              className="flashcard-paper relative w-[500px] max-w-[90vw] min-h-[340px] short:min-h-[240px] rounded-[8px] pointer-events-auto cursor-pointer select-none overflow-hidden transition-transform duration-75 ease-out"
               style={{
                 transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(-1.5deg)`,
                 boxShadow: '0 1px 0 0 #E8E4CC, 0 2px 0 0 #F5F0D8, 0 3px 0 0 #EDE8C8, 0 4px 6px rgba(0,0,0,0.2), 0 10px 30px rgba(0,0,0,0.35), 0 0 50px rgba(124,58,237,0.08)',
@@ -1005,20 +1017,20 @@ export default function StudyModePage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2 }}
-                    className="relative p-8 pt-12 pb-12 flex flex-col min-h-[340px]"
+                    className="relative flex min-h-[340px] flex-col p-8 pb-12 pt-12 max-sm:px-6 short:min-h-[240px] short:py-6"
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="text-[10px] uppercase font-medium text-[#8A8570] tracking-[0.15em] border-b border-[#D4CFA8] pb-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 text-[10px] uppercase font-medium text-[#8A8570] tracking-[0.15em] border-b border-[#D4CFA8] pb-1">
                         {deck?.title || 'STUDY'}
                       </div>
-                      <div className="text-[10px] text-[#B8B09A]">{index + 1} / {studyCards.length}</div>
+                      <div className="shrink-0 text-[10px] text-[#B8B09A]">{index + 1} / {studyCards.length}</div>
                     </div>
                     <div
                       className="relative flex-1 flex items-center justify-center mt-4"
                       style={{ backgroundImage: 'repeating-linear-gradient(transparent, transparent 31px, #E8E3CC 31px, #E8E3CC 32px)' }}
                     >
                       <div
-                        className="text-[#1A1828] font-medium text-center text-2xl"
+                        className="min-w-0 max-w-full text-[#1A1828] font-medium text-center text-xl [overflow-wrap:anywhere] sm:text-2xl"
                         style={{ lineHeight: '32px', minHeight: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                       >
                         {currentCard?.front || ''}
@@ -1053,7 +1065,7 @@ export default function StudyModePage() {
                     animate={{ opacity: 1, y: 0, rotateY: 180 }}
                     exit={{ opacity: 0, y: -8, rotateY: 180 }}
                     transition={{ duration: 0.2, delay: 0.05 }}
-                    className="relative p-8 pt-12 pb-12 min-h-[340px]"
+                    className="relative min-h-[340px] p-8 pb-12 pt-12 [overflow-wrap:anywhere] max-sm:px-6 short:min-h-[240px] short:py-6"
                   >
                     <div className="text-sm text-[#6B6550] border-b border-dashed border-[#D4CFA8] pb-1">
                       {currentCard?.front || ''}
@@ -1085,7 +1097,7 @@ export default function StudyModePage() {
 
       {/* Voice study controls (hands-free) */}
       {voiceMode && currentCard && (
-        <div className="px-6 pb-2">
+        <div className="px-4 pb-2 sm:px-6">
           <div className="max-w-lg mx-auto">
             <VoiceStudyControls
               question={currentCard.front || currentCard.question || ''}
@@ -1112,7 +1124,8 @@ export default function StudyModePage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.25 }}
-            className="px-6 pb-6"
+            // Stays in view while a long answer or a short window scrolls.
+            className="sticky bottom-0 z-30 bg-gradient-to-t from-[#0A0A0F] from-70% to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6 short:pb-3 short:pt-3"
           >
             <div className="max-w-lg mx-auto">
               {/* Chrome's on-device model: a shorter answer or a translation,
@@ -1120,7 +1133,7 @@ export default function StudyModePage() {
               {!Capacitor.isNativePlatform() && (
                 <LocalAIAssist front={currentCard.front || ''} back={currentCard.back || ''} />
               )}
-              <div className="text-center mb-3">
+              <div className="text-center mb-3 short:hidden">
                 <span className="text-[#7A7A96] text-[11px]">How well did you know this?</span>
               </div>
               <motion.div
@@ -1135,6 +1148,7 @@ export default function StudyModePage() {
                 {RATING_BTNS.map(btn => (
                   <motion.div
                     key={btn.label}
+                    className="flex min-w-0 flex-1"
                     variants={{
                       hidden: { opacity: 0, y: 16, scale: 0.9 },
                       visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 260, damping: 20 } },
@@ -1149,7 +1163,7 @@ export default function StudyModePage() {
                   </motion.div>
                 ))}
               </motion.div>
-              <div className="text-center mt-2 flex items-center justify-center gap-1.5">
+              <div className="text-center mt-2 flex flex-wrap items-center justify-center gap-1.5 short:hidden">
                 <span className="text-[#3A3A4F] text-[10px]">Press</span>
                 <kbd className="inline-flex h-4 w-4 items-center justify-center rounded border border-[#2A2A3A] bg-[#1A1A24] text-[9px] font-mono text-[#7A7A96]">1</kbd>
                 <kbd className="inline-flex h-4 w-4 items-center justify-center rounded border border-[#2A2A3A] bg-[#1A1A24] text-[9px] font-mono text-[#7A7A96]">2</kbd>

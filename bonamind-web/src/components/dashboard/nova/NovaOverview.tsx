@@ -165,7 +165,7 @@ function CommandHero({
   return (
     <FadeUp y={10}>
       <section className="nova-card-elevated nova-sheen relative overflow-hidden">
-        <div className="relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end lg:gap-10 lg:p-10">
+        <div className="relative z-10 grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end lg:gap-10 lg:p-10">
           <div>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-violet-100/90">
@@ -222,7 +222,7 @@ function CommandHero({
                 transition={{ delay: 0.2 + i * 0.07, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 className="rounded-2xl border border-white/[0.08] bg-black/20 px-3 py-4 backdrop-blur-sm sm:px-4"
               >
-                <div className="nova-label">{stat.label}</div>
+                <div className="nova-label max-[380px]:!tracking-[0.04em]">{stat.label}</div>
                 <div className={`mt-2 text-2xl font-bold tabular-nums tracking-tight sm:text-3xl ${stat.accent}`}>
                   <CountUp value={stat.value} duration={1} delay={0.25 + i * 0.08} />
                   {stat.suffix ?? ''}
@@ -640,7 +640,7 @@ function ContinueLearning({ decks, cards }: { decks: Deck[]; cards: Card[] }) {
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((item, i) => (
             <motion.button
               key={item.deck.id}
@@ -866,7 +866,7 @@ export function NovaOverview() {
             <MetricPill icon={Brain} label="Mastered" value={mastered} accent="fuchsia" delay={0.16} />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <div className="lg:col-span-3">
               <ActivityPanel totalCards={cards.length} studiedToday={studiedToday} dueNow={dueCount} days={weekDays} />
             </div>
@@ -880,7 +880,7 @@ export function NovaOverview() {
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <div className="lg:col-span-3">
               <FocusQueue decks={decks} cards={cards} onStudy={startStudyForDeck} />
             </div>

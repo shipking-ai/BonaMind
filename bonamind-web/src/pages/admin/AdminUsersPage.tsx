@@ -139,7 +139,7 @@ export default function AdminUsersPage() {
   return (
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-[#8B5CF6]" />
             <div>
@@ -172,8 +172,8 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Table */}
-        <div className="bg-[#111118] border border-[#2A2A3A] rounded-xl overflow-hidden">
-          <table className="w-full text-left">
+        <div className="bg-[#111118] border border-[#2A2A3A] rounded-xl overflow-x-auto">
+          <table className="w-full whitespace-nowrap text-left">
             <thead>
               <tr className="text-[10px] uppercase tracking-wider text-zinc-500 border-b border-[#2A2A3A]">
                 <th className="px-4 py-3 font-medium">User</th>
@@ -195,12 +195,12 @@ export default function AdminUsersPage() {
                 <tr key={u.id} className="border-b border-[#2A2A3A]/30 text-xs hover:bg-[#1A1A24] transition-colors">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#7C3AED]/30 to-[#3B82F6]/20 border border-[#2A2A3A] flex items-center justify-center text-[10px] font-bold text-[#A78BFA]">
+                      <div className="w-7 h-7 shrink-0 rounded-full bg-gradient-to-br from-[#7C3AED]/30 to-[#3B82F6]/20 border border-[#2A2A3A] flex items-center justify-center text-[10px] font-bold text-[#A78BFA]">
                         {u.name.slice(0, 1).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-white font-medium">{u.name}</div>
-                        <div className="text-zinc-500 text-[10px]">{u.email}</div>
+                        <div className="max-w-[12rem] truncate text-white font-medium" title={u.name}>{u.name}</div>
+                        <div className="max-w-[12rem] truncate text-zinc-500 text-[10px]" title={u.email}>{u.email}</div>
                       </div>
                     </div>
                   </td>
@@ -230,10 +230,10 @@ export default function AdminUsersPage() {
 
         {/* Edit modal */}
         {editing && (
-          <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setEditing(null)}>
+          <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-md overlay-fit" onClick={() => setEditing(null)}>
             <div className="w-full max-w-md bg-[#111118] border border-[#2A2A3A] rounded-2xl p-6" onClick={e => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-white">Edit {editing.email}</h3>
+                <h3 className="min-w-0 text-sm font-semibold text-white [overflow-wrap:anywhere]">Edit {editing.email}</h3>
                 <button onClick={() => setEditing(null)} className="text-zinc-500 hover:text-white"><X size={16} /></button>
               </div>
               <div className="space-y-4">

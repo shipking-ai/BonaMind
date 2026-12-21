@@ -168,7 +168,7 @@ export function NovaCommunity() {
       )}
 
       {status === 'loading' && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading community decks">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading community decks">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />
           ))}
@@ -190,7 +190,7 @@ export function NovaCommunity() {
       )}
 
       {status === 'ready' && decks.length > 0 && (
-        <StaggerList className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" stagger={0.04}>
+        <StaggerList className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" stagger={0.04}>
           {decks.map(deck => (
             <StaggerItem key={deck.id}>
               <CommunityDeckCard deck={deck} forking={forkingId === deck.id} onFork={handleFork} />

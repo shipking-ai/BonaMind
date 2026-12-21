@@ -204,7 +204,7 @@ export const FlowMode: React.FC<FlowModeProps> = ({
   return (
     <div className="fixed inset-0 bg-[#0A0A0F] z-50 flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-[#2A2A3A] bg-[#111118]/80 backdrop-blur">
+      <div className="flex items-center justify-between p-4 border-b border-[#2A2A3A] bg-[#111118]/80 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur">
         <button onClick={onExit} className="p-2 hover:bg-[#1A1A24] rounded-full text-[#7A7A96] hover:text-[#F0EFFE]">
           <X className="w-5 h-5" />
         </button>
@@ -250,7 +250,7 @@ export const FlowMode: React.FC<FlowModeProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 flex items-center justify-center p-6">
+          <div className="flex min-h-0 flex-1 items-center-safe justify-center overflow-y-auto p-4 sm:p-6">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentCard.id}
@@ -261,7 +261,7 @@ export const FlowMode: React.FC<FlowModeProps> = ({
                 className="w-full max-w-2xl"
               >
                 <Card
-                  className="aspect-[3/4] sm:aspect-[16/10] cursor-pointer flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#111118] to-[#0A0A0F] border-[#2A2A3A] hover:border-[#7C3AED]/40 transition-all"
+                  className="aspect-[3/4] max-h-[60dvh] min-h-fit w-full sm:aspect-[16/10] cursor-pointer flex flex-col items-center justify-center p-6 text-center [overflow-wrap:anywhere] sm:p-8 bg-gradient-to-br from-[#111118] to-[#0A0A0F] border-[#2A2A3A] hover:border-[#7C3AED]/40 transition-all"
                   onClick={() => setIsFlipped(!isFlipped)}
                 >
                   <div className="space-y-4">
@@ -281,7 +281,7 @@ export const FlowMode: React.FC<FlowModeProps> = ({
             <motion.div
               initial={{ y: 8, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              className="p-4 grid grid-cols-2 gap-4 max-w-2xl mx-auto w-full"
+              className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] grid grid-cols-2 gap-4 max-w-2xl mx-auto w-full"
             >
               <Button
                 variant="destructive"
@@ -323,7 +323,7 @@ function SessionReward({
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="fixed inset-0 bg-[#0A0A0F] z-50 flex items-center justify-center p-6"
+      className="fixed inset-0 bg-[#0A0A0F] z-50 overlay-fit"
     >
       <div className="max-w-md w-full bg-gradient-to-br from-[#111118] to-[#0A0A0F] border border-[#2A2A3A] rounded-2xl p-8 text-center space-y-6">
         <motion.div
@@ -374,11 +374,11 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 
 function BreathingPhase({ onSkip }: { onSkip: () => void }) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6">
+    <div className="min-h-0 flex-1 overflow-y-auto flex flex-col items-center justify-center-safe p-6">
       <motion.div
         animate={{ scale: [1, 1.15, 1] }}
         transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
-        className="w-32 h-32 rounded-full bg-gradient-to-br from-[#7C3AED]/30 to-[#3B82F6]/30 flex items-center justify-center mb-8"
+        className="w-32 h-32 rounded-full bg-gradient-to-br from-[#7C3AED]/30 to-[#3B82F6]/30 flex shrink-0 items-center justify-center mb-8 short:h-20 short:w-20 short:mb-4"
       >
         <Wind size={48} className="text-[#8B5CF6]" />
       </motion.div>
@@ -398,7 +398,7 @@ function BreathingPhase({ onSkip }: { onSkip: () => void }) {
 
 function PreShowerPhase({ next }: { next: () => void }) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-4">
+    <div className="min-h-0 flex-1 overflow-y-auto flex flex-col items-center justify-center-safe p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-center gap-2 max-w-md text-center">
         {['Pomodoro', 'Active Recall', 'Focus'].map(w => (
           <motion.span

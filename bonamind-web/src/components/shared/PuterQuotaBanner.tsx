@@ -45,7 +45,7 @@ const PuterQuotaBanner: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 z-50 w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-[#3A3A4F] bg-[#14121C] p-4 shadow-lg"
+      className="fixed bottom-clear left-1/2 z-50 w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-[#3A3A4F] bg-[#14121C] p-4 shadow-lg"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">

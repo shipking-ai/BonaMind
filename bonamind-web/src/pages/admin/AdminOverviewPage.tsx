@@ -173,7 +173,7 @@ export default function AdminOverviewPage() {
         <StatCard icon={<Activity size={13} />} label="Active (7d)" value={loading ? '…' : String(active7d.length)} sub={`${healthy}/${health.length} health checks passing`} />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Role breakdown */}
         <section className="bg-[#111118] border border-[#2A2A3A] rounded-xl p-5">
           <h2 className="text-xs font-semibold text-white mb-3">Users by role</h2>

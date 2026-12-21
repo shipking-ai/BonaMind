@@ -389,6 +389,8 @@
    as the quiet line of metadata it replaced -- not as a control competing
    with the name above it. */
 .platform-android .android-native-email {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0;
   border: 0;
   background: none;

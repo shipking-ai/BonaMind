@@ -85,7 +85,7 @@ export default function NeuralBrainSection() {
         />
       </div>
 
-      <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-10 items-center relative z-10">
+      <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10 items-center relative z-10">
         {/* CSS brain visual */}
         <div className="relative aspect-square max-w-[480px] w-full mx-auto" aria-hidden="true">
           {/* Base brain shape — two hemisphere glows */}

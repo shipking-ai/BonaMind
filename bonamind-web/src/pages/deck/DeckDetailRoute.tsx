@@ -396,14 +396,14 @@ export default function DeckDetailRoute() {
         </button>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-zinc-900 dark:text-white">{deck.title}</h1>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-zinc-900 dark:text-white sm:text-3xl">{deck.title}</h1>
             <p className="text-zinc-500 mt-1">{deck.description || 'No description'}</p>
             <p className="text-sm text-zinc-600 mt-1">
               {cards.length} card{cards.length === 1 ? '' : 's'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end md:flex-nowrap">
             <button
               onClick={() => void handleShareDeck()}
               className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-cyan-400/30 text-cyan-300 text-sm font-medium hover:bg-cyan-400/10 transition-colors"
@@ -466,8 +466,8 @@ export default function DeckDetailRoute() {
 
         {/* Publish to Marketplace Modal */}
         {showPublishModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowPublishModal(false)}>
-            <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="fixed inset-0 z-50 overlay-fit bg-black/60 backdrop-blur-sm" onClick={() => setShowPublishModal(false)}>
+            <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-[#7C3AED]/10 rounded-lg">
                   <GlobeIcon className="h-6 w-6 text-[#8B5CF6]" />
@@ -593,7 +593,7 @@ export default function DeckDetailRoute() {
         )}
 
         {showDeleteConfirm && (
-<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowDeleteConfirm(false)}>
+<div className="fixed inset-0 z-50 overlay-fit bg-black/60 backdrop-blur-sm" onClick={() => setShowDeleteConfirm(false)}>
             <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-red-500/10 rounded-lg">

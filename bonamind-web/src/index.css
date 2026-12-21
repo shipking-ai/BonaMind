@@ -34,6 +34,8 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side, or a very short window. */
+@custom-variant short (@media (max-height: 480px));
 
 @theme {
   --font-ui: "Aura Sans", "Outfit", "Inter", system-ui, sans-serif;
@@ -77,6 +79,90 @@
   }
 }
 
+/*
+ * Full-height screens measure what the browser actually shows. On a phone
+ * 100vh is the height with the address bar hidden, so while it is showing the
+ * last ~60px of a 100vh screen sit under it. Written outside Tailwind's layers
+ * on purpose, so these win over its own 100vh versions everywhere.
+ */
+.h-screen {
+  height: 100dvh;
+}
+.min-h-screen {
+  /* --frame-y: what .app-frame already keeps clear above and below. */
+  min-height: calc(100dvh - var(--frame-y, 0px));
+}
+
+/*
+ * The layer a pop-up sits in. Centres it while it fits, and scrolls from its
+ * top once it is taller than the window (a phone on its side, large text), so
+ * its buttons can always be reached. Plain `items-center` pushes the top of a
+ * tall pop-up off the screen for good. Keeps clear of notches too.
+ */
+@utility overlay-fit {
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+
+/*
+ * Notches. index.html asks for viewport-fit=cover, so on a phone the page also
+ * runs behind the camera cutout and the home bar. On the website the frame
+ * keeps every page clear of them; the dashboard shell reaches the edges and
+ * its bars do it themselves. The phone apps have their own layouts and don't
+ * use this.
+ */
+.app-frame {
+  --frame-y: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.app-frame:has(.nova-shell) {
+  --frame-y: 0px;
+  padding: 0;
+}
+@utility safe-pt {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* The gutter beside a full-width bar's content; set --gutter to its padding. */
+@utility safe-gutter {
+  padding-left: max(var(--gutter, 1rem), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter, 1rem), env(safe-area-inset-right, 0px));
+}
+
+/*
+ * Things that float at the bottom of the window (toasts, banners, the media
+ * player) rise above whatever tab bar is showing, instead of covering it.
+ */
+:root {
+  --bottom-bar: 0px;
+}
+@media (max-width: 1023.98px) {
+  :root:has(.web-bottom-nav) {
+    --bottom-bar: 4rem;
+  }
+}
+@media (max-width: 599.98px) {
+  :root:has(.android-mobile-bottom-nav) {
+    --bottom-bar: 5.5rem;
+  }
+}
+:root:has(.ios-tabbar) {
+  --bottom-bar: 5rem;
+}
+@utility bottom-clear {
+  bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom, 0px) + 1rem);
+}
+
 html {
   /* Bright fallback so the very first paint (before body CSS parses) is
      cobalt blue, not black. Doubles as insurance on slow devices. */
@@ -88,6 +174,9 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+  /* A long word or link wraps instead of widening the page. */
+  overflow-wrap: break-word;
   /* Bright cobalt→violet page background. Out-of-layer so it wins the
      cascade over the @layer base `bg-background` declaration that
      references the dark --background token. shadcn/Radix components still
@@ -117,6 +206,7 @@ body {
 
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 ::selection {

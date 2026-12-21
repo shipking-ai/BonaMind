@@ -50,7 +50,7 @@ export function WindowsLibrary() {
             aria-label="Search courses"
             placeholder="Search courses"
             className="win-input"
-            style={{ width: 220 }}
+            style={{ flex: '1 1 140px', minWidth: 0, maxWidth: 220 }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -72,7 +72,7 @@ export function WindowsLibrary() {
         ) : (
           <table className="win-table" style={{ marginTop: 16 }}>
             <thead>
-              <tr><th>Course</th><th className="num">Due</th><th className="num">Cards</th><th>Last studied</th></tr>
+              <tr><th>Course</th><th className="num">Due</th><th className="num">Cards</th><th className="win-when">Last studied</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
@@ -91,7 +91,7 @@ export function WindowsLibrary() {
                   </td>
                   <td className="num">{r.due}</td>
                   <td className="num">{r.cards}</td>
-                  <td className="win-muted">{r.lastStudied ? studiedLabel(r.lastStudied, now) : 'Never'}</td>
+                  <td className="win-muted win-when">{r.lastStudied ? studiedLabel(r.lastStudied, now) : 'Never'}</td>
                 </tr>
               ))}
             </tbody>

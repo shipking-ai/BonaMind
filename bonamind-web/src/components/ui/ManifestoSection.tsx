@@ -101,18 +101,18 @@ export function ManifestoSection() {
       ref={sectionRef}
       className="relative h-[220vh] border-t border-[#2A2A3A] bg-[#0A0A0F]"
     >
-      <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden px-6">
+      <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden px-6">
         <VideoBackground name="manifesto" opacity={0.25} lazy />
 
         <motion.div
           style={{ scale }}
           className="relative z-10 flex max-w-4xl flex-col items-center justify-center text-center"
         >
-        <div className="mb-8 text-xs uppercase tracking-[0.3em] text-violet-400">
+        <div className="mb-8 text-xs uppercase short:mb-3 tracking-[0.3em] text-violet-400">
           <span className="aurora-text">The Manifesto</span>
         </div>
 
-        <div className="space-y-3 text-3xl font-medium leading-tight tracking-tight md:text-5xl md:leading-[1.15]">
+        <div className="space-y-3 text-3xl font-medium leading-tight tracking-tight md:text-5xl md:leading-[1.15] short:space-y-1 short:text-2xl md:short:text-3xl">
           {MANIFESTO_LINES.map((line, lineIdx) => (
             <p key={lineIdx} className="text-[#F0EFFE]">
               {line.map((word) => {
@@ -132,7 +132,7 @@ export function ManifestoSection() {
 
         <motion.div
           style={{ opacity: outroOpacity }}
-          className="mt-12 flex items-center gap-2 text-sm text-[#7A7A96]"
+          className="mt-12 flex short:mt-4 items-center gap-2 text-sm text-[#7A7A96]"
         >
           <Star className="h-4 w-4 text-violet-400" />
           <span>That&apos;s it. That&apos;s the whole product.</span>

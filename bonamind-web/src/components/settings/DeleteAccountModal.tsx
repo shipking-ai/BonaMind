@@ -10,6 +10,7 @@
  * user to the landing page. The backend endpoint (/api/account/delete) also
  * logs the reason before destroying the record.
  */
+import { createPortal } from 'react-dom';
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, X, Loader2, Shield } from '@/components/icons';
 import { requireSupabase } from '../../services/database/supabase';
@@ -74,8 +75,9 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: Props) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[300] bg-black/70 backdrop-blur-md flex items-center justify-center p-4" onClick={onClose}>
+  // At the page root: inside the iPhone scroller the tab bar covered its buttons.
+  return createPortal(
+    <div className="fixed inset-0 z-[300] bg-black/70 backdrop-blur-md overlay-fit" onClick={onClose}>
       <div
         className="w-full max-w-lg rounded-2xl border border-red-500/20 bg-[#111118] p-6"
         onClick={e => e.stopPropagation()}
@@ -164,6 +166,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

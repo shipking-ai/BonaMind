@@ -247,7 +247,7 @@ interface AchievementUnlockProps {
   return (
     <>
       <AnimeCelebration ref={celebrationRef} />
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
+      <div className="fixed inset-0 z-[9999] overlay-fit bg-black/50 backdrop-blur-sm">
       <motion.div
         variants={scaleIn}
         initial="hidden"
