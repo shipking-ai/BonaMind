@@ -46,6 +46,8 @@ export interface Provider {
   allowedModels: ReadonlySet<string>;
   /** Extra headers some providers require. */
   extraHeaders?: Record<string, string>;
+  /** Extra request-body fields only this provider understands. */
+  extraBody?: Record<string, unknown>;
 }
 
 const PROVIDERS: readonly Provider[] = [
@@ -86,18 +88,18 @@ const PROVIDERS: readonly Provider[] = [
     allowedModels: new Set(['gemini-2.0-flash', 'gemini-2.0-flash-lite']),
   },
   {
-    // Last resort: broadest model choice, and the `:free` models cost nothing.
-    // Also the easiest place to A/B a different model without a redeploy.
+    // Last resort. `openrouter/free` routes to whichever free model is up, so
+    // it costs nothing and outlives any single `:free` model, which get
+    // retired without notice.
     name: 'openrouter',
     url: 'https://openrouter.ai/api/v1/chat/completions',
     keyEnv: 'OPENROUTER_API_KEY',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
-    allowedModels: new Set([
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'google/gemma-2-9b-it:free',
-      'qwen/qwen-2.5-7b-instruct:free',
-    ]),
+    defaultModel: 'openrouter/free',
+    allowedModels: new Set(['openrouter/free']),
+    // Only use hosts that do not keep prompts for training. The Terms and
+    // Privacy Policy promise this, and some free hosts do train on prompts.
+    extraBody: { provider: { data_collection: 'deny' } },
     extraHeaders: {
       // OpenRouter attributes traffic with these; both are optional but
       // keep the app identifiable on their dashboard.

@@ -78,7 +78,7 @@ over server-side across every provider that has a key configured:
 1. **Groq** — `openai/gpt-oss-120b` (default; fastest)
 2. **Cerebras** — `llama-3.3-70b`
 3. **Gemini** — `gemini-2.0-flash`, via Google's OpenAI-compatible endpoint
-4. **OpenRouter** — `meta-llama/llama-3.3-70b-instruct:free`; broadest choice, easiest to swap
+4. **OpenRouter** — `openrouter/free`; any free model that does not train on prompts
 
 All four speak the OpenAI chat-completions shape, so there is one request
 path and no per-provider adapter. A provider with no key is skipped; on
