@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **AI answers** can fall back to OpenRouter's free models again; the ones named
+  before were retired. Only models that don't train on your content are used
+
 ## [2.3.8] - 2026-12-16
 
 ### Added

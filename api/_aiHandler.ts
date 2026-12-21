@@ -275,6 +275,7 @@ export async function handleAI(
         temperature,
         max_tokens,
         ...(stream ? { stream: true } : {}),
+        ...(provider.extraBody ?? {}),
       });
 
       let attempt: Response;
