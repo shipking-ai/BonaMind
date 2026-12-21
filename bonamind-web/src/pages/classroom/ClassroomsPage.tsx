@@ -232,7 +232,7 @@ export function ClassroomsPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div
               key={i}
@@ -243,7 +243,7 @@ export function ClassroomsPage() {
       ) : memberships.length === 0 ? (
         <EmptyClasses />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {memberships.map((membership, i) => {
             const cls = membership.classroom!;
             const gradient = classroomColorClasses(cls.color);
@@ -448,7 +448,7 @@ function CreateClassForm({
             required
           />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="class-subject" className={labelCls}>
               Subject

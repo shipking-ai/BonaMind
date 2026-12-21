@@ -89,7 +89,7 @@ export function renderMarkdown(text: string): React.ReactNode[] {
           {items.map((item, j) => (
             <li key={j} className="text-sm text-[#C4C4D4] flex items-start gap-2">
               <span className="text-[#7C3AED] mt-1.5 text-[6px]">●</span>
-              <span>{renderInline(item.replace(/^[-*]\s/, ''))}</span>
+              <span className="min-w-0">{renderInline(item.replace(/^[-*]\s/, ''))}</span>
             </li>
           ))}
         </ul>
@@ -104,7 +104,7 @@ export function renderMarkdown(text: string): React.ReactNode[] {
           {items.map((item, j) => (
             <li key={j} className="text-sm text-[#C4C4D4] flex items-start gap-2">
               <span className="text-[#7C3AED] font-medium text-xs mt-0.5 min-w-[16px]">{j + 1}.</span>
-              <span>{renderInline(item.replace(/^\d+\.\s/, ''))}</span>
+              <span className="min-w-0">{renderInline(item.replace(/^\d+\.\s/, ''))}</span>
             </li>
           ))}
         </ol>
@@ -199,7 +199,7 @@ export default function ChatMessage({
         className="flex justify-end"
       >
         <div className="flex items-end gap-2.5 max-w-[80%]">
-          <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] px-4 py-3 text-sm text-white leading-relaxed shadow-lg shadow-violet-900/20">
+          <div className="min-w-0 [overflow-wrap:anywhere] rounded-2xl rounded-br-md bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] px-4 py-3 text-sm text-white leading-relaxed shadow-lg shadow-violet-900/20">
             {message.content}
           </div>
           <div className="w-7 h-7 rounded-lg bg-[#1A1A24] border border-[#2A2A3A] flex items-center justify-center shrink-0">

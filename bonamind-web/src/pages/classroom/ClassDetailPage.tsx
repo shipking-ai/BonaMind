@@ -337,7 +337,7 @@ export function ClassDetailPage() {
     return (
       <div className="space-y-4" aria-busy="true" aria-label="Loading class">
         <div className="h-44 animate-pulse rounded-3xl border border-white/[0.06] bg-white/[0.04]" />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
           ))}
@@ -460,7 +460,7 @@ export function ClassDetailPage() {
             People ({roster.length})
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {isTeacher && (
             <Button onClick={() => setAssignOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden /> New assignment

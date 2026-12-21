@@ -136,7 +136,7 @@ function NewDeckModal({ onClose, onCreate }: { onClose: () => void; onCreate: (t
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 overlay-fit bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
@@ -292,7 +292,7 @@ export function NovaLibrary() {
 
       {/* Grid */}
       {filtered.length > 0 ? (
-        <StaggerList className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" stagger={0.04}>
+        <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" stagger={0.04}>
           {filtered.map((deck, i) => (
             <StaggerItem key={deck.id}>
               <LibraryDeckCard deck={deck} cards={cards} onDelete={(id) => setConfirmDelete(id)} i={i} />
@@ -339,7 +339,7 @@ export function NovaLibrary() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-50 overlay-fit bg-black/60 backdrop-blur-sm"
             onClick={() => setConfirmDelete(null)}
           >
             <motion.div

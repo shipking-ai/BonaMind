@@ -80,7 +80,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.98 }}
           transition={{ duration: 0.15 }}
-          className="absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141d] shadow-2xl shadow-black/60"
+          className="absolute right-0 top-full z-[100] mt-2 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(env(safe-area-inset-top,0px)+3.75rem)] max-sm:w-auto overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141d] shadow-2xl shadow-black/60"
         >
           <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
             <span className="text-[13px] font-semibold text-white">
@@ -96,7 +96,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
               </button>
             )}
           </div>
-          <div className="scrollbar-thin max-h-80 overflow-y-auto p-2">
+          <div className="scrollbar-thin max-h-[min(20rem,calc(100dvh-10rem))] overflow-y-auto p-2">
             {items.length === 0 ? (
               <div className="px-3 py-8 text-center text-xs text-zinc-500">
                 You&apos;re all caught up.

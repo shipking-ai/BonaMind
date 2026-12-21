@@ -394,10 +394,20 @@ export function LayoutCard({
 // ─── <PageTransition /> ────────────────────────────────────────────────────
 // Cross-fade + 8px slide-up wrapper keyed on pathname.
 
-export function PageTransition({ children, pathname }: { children: React.ReactNode; pathname: string }) {
+export function PageTransition({
+  children,
+  pathname,
+  fill = false,
+}: {
+  children: React.ReactNode;
+  pathname: string;
+  /** Pass the panel's height on, for a page that lays itself out to fill it. */
+  fill?: boolean;
+}) {
   return (
     <motion.div
       key={pathname}
+      className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: EXPO_OUT }}

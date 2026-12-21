@@ -40,8 +40,10 @@ export default function IOSWelcomeScreen() {
           flex: 1,
           display: "flex",
           flexDirection: "column",
+          minHeight: 0,
+          overflowY: "auto",
           padding:
-            "calc(env(safe-area-inset-top, 0px) + 56px) 32px calc(env(safe-area-inset-bottom, 0px) + 20px)",
+            "calc(env(safe-area-inset-top, 0px) + clamp(20px, 6.6dvh, 56px)) 32px 24px",
         }}
       >
         <motion.img
@@ -53,6 +55,7 @@ export default function IOSWelcomeScreen() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: "spring", stiffness: 260, damping: 22 }}
           style={{
+            flexShrink: 0,
             borderRadius: 20,
             alignSelf: "center",
             boxShadow: "0 12px 40px rgba(139, 92, 246, 0.45)",
@@ -68,7 +71,7 @@ export default function IOSWelcomeScreen() {
           Welcome to BonaMind
         </motion.h1>
 
-        <div style={{ display: "grid", gap: 26, marginTop: 44 }}>
+        <div style={{ display: "grid", gap: "clamp(16px, 3dvh, 26px)", marginTop: "clamp(24px, 5.2dvh, 44px)" }}>
           {FEATURES.map((feature, i) => (
             <motion.div
               key={feature.title}
@@ -100,7 +103,17 @@ export default function IOSWelcomeScreen() {
           ))}
         </div>
 
-        <div style={{ marginTop: "auto", display: "grid", gap: 14 }}>
+      </div>
+
+      {/* Outside the scrolling part, so a small phone always shows both. */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          padding: "0 32px calc(env(safe-area-inset-bottom, 0px) + 20px)",
+        }}
+      >
+        <div style={{ display: "grid", gap: 14 }}>
           <button
             type="button"
             className="ios-button-filled"

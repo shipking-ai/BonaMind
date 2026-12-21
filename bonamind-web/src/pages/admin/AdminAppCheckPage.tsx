@@ -171,7 +171,7 @@ export default function AdminAppCheckPage() {
               style={{ width: `${(doneCount / FEATURES.length) * 100}%` }} />
           </div>
 
-          <div className="grid md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {FEATURES.map(f => {
               const checked = !!walkthrough[f.key];
               return (

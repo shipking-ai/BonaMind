@@ -77,12 +77,12 @@ export function WindowsStudySession({
   return (
     <div className="win-page">
       <div className="win-cmd">
-        <span style={{ fontWeight: 600 }}>{deckTitle}</span>
+        <span className="win-cmd-title" title={deckTitle}>{deckTitle}</span>
         <div className="win-cmd-end">
           <div className="win-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index}>
             <i style={{ width: `${total ? (index / total) * 100 : 0}%` }} />
           </div>
-          <span className="win-muted">{index + 1} of {total}</span>
+          <span className="win-muted" style={{ whiteSpace: 'nowrap' }}>{index + 1} of {total}</span>
           <button type="button" className="win-button" onClick={requestExit}>End</button>
         </div>
       </div>

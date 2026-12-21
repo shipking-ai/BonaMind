@@ -119,7 +119,7 @@ const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({ isOpen, onClose
         aria-hidden="true"
       />
       <motion.div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 overlay-fit"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -189,7 +189,7 @@ const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({ isOpen, onClose
                           says it is time. Everything else can wait.
                         </p>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         {[
                           {
                             icon: BookOpen,
@@ -230,7 +230,7 @@ const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({ isOpen, onClose
                           you want.
                         </p>
                       </div>
-                      <div className="mt-6 grid grid-cols-3 gap-2">
+                      <div className="mt-6 grid grid-cols-2 min-[400px]:grid-cols-3 gap-2">
                         {TOPICS.map(({ icon: Icon, label }) => {
                           const selected = selectedTopic === label;
                           return (

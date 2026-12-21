@@ -717,7 +717,8 @@ export function IOSChatView(props: IOSChatViewProps) {
   }, [mode, onModeChange]);
 
   useEffect(() => {
-    if (mode !== "talk") endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    // An empty chat opens at its greeting, not at the end of the suggestions.
+    if (mode !== "talk" && messages.length > 0) endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
   }, [messages.length, isStreaming, mode]);
 
   return (

@@ -78,7 +78,7 @@ export default function SessionReplayModal({ open, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/55 backdrop-blur-sm"
+      className="fixed inset-0 z-50 overlay-fit bg-black/55 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="replay-title"
@@ -90,7 +90,7 @@ export default function SessionReplayModal({ open, onClose }: Props) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-        className="relative w-[560px] max-w-[92vw] bg-[#0E0E14] border border-[#2A2A3A] rounded-2xl shadow-2xl overflow-hidden"
+        className="relative w-[560px] max-w-full bg-[#0E0E14] border border-[#2A2A3A] rounded-2xl shadow-2xl overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-2 p-5 border-b border-[#2A2A3A]/50">

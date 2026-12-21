@@ -120,6 +120,8 @@
 }
 
 .ios-scroll > .ios-foreign-bleed {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -843,6 +845,8 @@ a.ios-row:active {
 
 /* A full-height iOS screen that manages its own scrolling (chat). */
 .ios-scroll > .ios-native-bleed {
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -851,8 +855,9 @@ a.ios-row:active {
 .ios-chat {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
+  min-height: 0;
 }
 
 .ios-chat-title {
@@ -868,6 +873,10 @@ a.ios-row:active {
   background: none;
   color: var(--ios-label);
   text-align: left;
+}
+
+.ios-chat-title > :not(.ios-chat-avatar) {
+  min-width: 0;
 }
 
 .ios-chat-avatar {
@@ -1045,6 +1054,7 @@ a.ios-row:active {
   border-radius: 20px;
   background: var(--ios-cell);
   color: var(--ios-label);
+  text-align: left;
 }
 
 .ios-chat-starters button:active {
@@ -1085,7 +1095,7 @@ a.ios-row:active {
 .ios-composer textarea {
   flex: 1;
   min-width: 0;
-  max-height: 120px;
+  max-height: min(120px, 30dvh);
   padding: 7px 0;
   border: 0;
   outline: none;
@@ -1234,7 +1244,8 @@ a.ios-row:active {
 .ios-card-wrap {
   position: relative;
   width: min(88vw, 400px);
-  height: min(58vh, 500px);
+  height: 100%;
+  max-height: min(58vh, 500px);
   perspective: 1400px;
   touch-action: none;
   cursor: grab;
@@ -1294,6 +1305,11 @@ a.ios-row:active {
 }
 
 .ios-card-paper-deck {
+  flex: none;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -1301,11 +1317,35 @@ a.ios-row:active {
   color: #8a8570;
 }
 
+/* A long card scrolls inside itself. While grading by swipe, only text that is
+   too long to show takes the vertical gesture (IOSStudySession sets is-long). */
+.ios-card-text {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.ios-card-face.is-front .ios-card-text > * {
+  margin-block: auto;
+}
+
+.ios-card-face.is-front .ios-card-text,
+.ios-card-text.is-long {
+  touch-action: pan-y;
+}
+
+.ios-card-paper-recall,
+.ios-card-glass-recall {
+  flex: none;
+  max-height: 32%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .ios-card-paper-question {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   text-align: center;
   font-size: 26px;
   line-height: 32px;
@@ -1369,8 +1409,7 @@ a.ios-row:active {
   position: relative;
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   text-align: center;
   font-size: 28px;
   line-height: 34px;
@@ -1430,7 +1469,13 @@ a.ios-row:active {
 .ios-study-voice {
   position: relative;
   z-index: 2;
+  flex: none;
   padding: 0 16px 8px;
+}
+
+.ios-study-voice .am-voice-orb {
+  width: min(180px, 15dvh);
+  height: min(180px, 15dvh);
 }
 
 .ios-study-footer {
@@ -1489,8 +1534,9 @@ a.ios-row:active {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 60px) 16px
-    calc(env(safe-area-inset-bottom, 0px) + 16px);
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(16px, 7dvh, 60px)) 16px 16px;
   text-align: center;
 }
 
@@ -1500,11 +1546,14 @@ a.ios-row:active {
   font-size: 17px;
 }
 
+/* Below the scrolling summary, so a small phone always shows both buttons. */
 .ios-complete-actions {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: grid;
   gap: 10px;
-  width: 100%;
-  margin-top: auto;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
 }
 
 /* ── Linnea modes: switcher ──────────────────────────────────────────── */
@@ -1767,11 +1816,18 @@ a.ios-row:active {
   justify-content: space-between;
   gap: 8px;
   height: 38px;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #8a8570;
+}
+
+.ios-notebook-head > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ios-note-hand {

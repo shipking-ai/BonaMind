@@ -44,7 +44,7 @@ export function CookieConsentBanner() {
     <section
       role="region"
       aria-label="Cookie consent"
-      className="cookie-consent-banner z-overlay fixed inset-x-3 bottom-3 sm:left-6 sm:right-auto sm:max-w-md rounded-2xl border p-4 shadow-2xl"
+      className="cookie-consent-banner z-overlay fixed inset-x-3 bottom-clear sm:left-6 sm:right-auto sm:max-w-md rounded-2xl border p-4 shadow-2xl"
       style={{ background: "#111118", borderColor: "#2A2A3A", color: "#F0EFFE" }}
     >
       <p className="text-[13px] leading-relaxed">

@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **AI answers** can fall back to OpenRouter's free models again; the ones named
   before were retired. Only models that don't train on your content are used
+- **Every screen fits every window**, from the smallest phones to large monitors,
+  sideways phones, foldables and enlarged text. In particular:
+  - Prof. Linnea's message box is no longer off the bottom of the screen on
+    iPhones, small phones and phones held sideways, long messages no longer
+    slide the chat sideways, and its menu and history open in front of the page
+  - the Study, Share and Delete buttons on a deck, and the buttons at the top
+    of a study session, stay on screen on phones
+  - long words and long answers on a flashcard wrap or scroll instead of being
+    cut off
+  - pages and buttons keep clear of the notch and the home bar
+- **Windows app** windows can be made much smaller (500 x 480), so BonaMind can
+  sit beside another app on a laptop screen
 
 ## [2.3.8] - 2026-12-16
 

@@ -29,7 +29,7 @@ export default function StudyToolsPage() {
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <div>
           <div className="flex items-center gap-2 mb-2">
             <Mic2 className="w-4 h-4 text-fuchsia-300" />

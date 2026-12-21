@@ -170,6 +170,7 @@ html.platform-desktop[data-reduce-motion="true"] {
   top: 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-height: 44px;
@@ -178,8 +179,23 @@ html.platform-desktop[data-reduce-motion="true"] {
   border-bottom: 1px solid var(--win-border);
 }
 
+.win-cmd .win-button {
+  white-space: nowrap;
+}
+
+/* A course name in the command bar gives way to the controls beside it. */
+.win-cmd-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .win-cmd-end {
   margin-left: auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -343,6 +359,21 @@ html.platform-desktop[data-reduce-motion="true"] {
   text-align: right;
 }
 
+.win-table th {
+  white-space: nowrap;
+}
+
+.win-table .win-when {
+  white-space: nowrap;
+}
+
+/* A narrow window keeps the course and its counts, and drops the date. */
+@media (max-width: 620px) {
+  .win-table .win-when {
+    display: none;
+  }
+}
+
 .win-table tbody tr:hover td {
   background: var(--win-surface-hover);
 }
@@ -481,7 +512,8 @@ html.platform-desktop[data-reduce-motion="true"] .win-placeholder {
 .win-index-card {
   position: relative;
   width: min(560px, 100%);
-  min-height: 300px;
+  min-height: min(300px, 46vh);
+  overflow-wrap: anywhere;
   padding: 0 28px 30px;
   border-radius: 2px;
   border-top: 4px solid var(--win-card-margin);
@@ -499,6 +531,9 @@ html.platform-desktop.dark .win-index-card {
 }
 
 .win-index-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   /* Fills the unruled header band (44px) so the text below sits on the rules. */
   line-height: 44px;
   font-size: 11px;
@@ -528,7 +563,12 @@ html.platform-desktop.dark .win-index-card {
 }
 
 .win-grades {
+  position: sticky;
+  /* Above the 29px status bar, so a long card never hides the grades. */
+  bottom: 41px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
 }
 
@@ -547,7 +587,7 @@ html.platform-desktop.dark .win-index-card {
 }
 
 .win-progress {
-  width: 160px;
+  width: clamp(48px, 14vw, 160px);
   height: 3px;
   border-radius: 2px;
   background: var(--win-border);
