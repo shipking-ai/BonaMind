@@ -1935,6 +1935,11 @@ a.ios-row:active {
   height: 15px;
 }
 
+.ios-talk-starters.is-paper {
+  justify-content: flex-start;
+}
+
+.ios-talk-starters.is-paper button,
 .ios-chat-starters.is-paper button {
   background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(120, 91, 45, 0.18);

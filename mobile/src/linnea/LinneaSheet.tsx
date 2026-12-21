@@ -79,7 +79,8 @@ export function LinneaSheet() {
   });
   const [draft, setDraft] = useState('');
   const list = useRef<FlatList<ChatItem>>(null);
-  const showChips = !streaming && messages.at(-1)?.role === 'linnea';
+  const last = messages.at(-1);
+  const chips = streaming || last?.role !== 'linnea' || last.state === 'error' ? [] : last.followUps?.length ? last.followUps : LINNEA_CHIPS;
   const submit = (text: string) => {
     if (streaming || !text.trim()) return;
     haptic('light'); send(text); setDraft('');
@@ -103,9 +104,9 @@ export function LinneaSheet() {
         renderItem={({ item }) => <Message m={item} onRetry={retry} />}
         contentContainerStyle={styles.list}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-        ListFooterComponent={showChips ? (
+        ListFooterComponent={chips.length > 0 ? (
           <View style={styles.chips}>
-            {LINNEA_CHIPS.map((c) => (
+            {chips.map((c) => (
               <Pressable key={c} accessibilityRole="button" onPress={() => submit(c)} style={styles.chip}><Text style={styles.chipText}>{c}</Text></Pressable>
             ))}
           </View>

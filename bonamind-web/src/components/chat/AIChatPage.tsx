@@ -1025,13 +1025,7 @@ export default function AIChatPage() {
         {/* Suggested prompts (shown after messages, before input) */}
         {hasMessages && !chat.isStreaming && (
           <div className="relative z-10 safe-gutter [--gutter:1.5rem] pb-1 short:hidden" data-chat-tour="prompts">
-            <SuggestedPrompts
-              mode={chat.mode}
-              onSelect={chat.sendMessage}
-              deckName={context.deckName}
-              currentCardTerm={context.currentCard?.term}
-              messages={chat.messages}
-            />
+            <SuggestedPrompts messages={chat.messages} onSelect={chat.sendMessage} />
           </div>
         )}
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Suggestion buttons in chat** are written by Prof. Linnea for the
+  conversation you are having, on every platform. The iPhone layout, which had
+  none after the first message, now shows them too
+
 ### Fixed
 - **AI answers** can fall back to OpenRouter's free models again; the ones named
   before were retired. Only models that don't train on your content are used

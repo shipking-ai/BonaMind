@@ -37,6 +37,7 @@ import {
 import { IOSChoiceList, IOSSegmented, IOSSheet } from "./IOSPrimitives";
 import { iosSelection, iosSuccess, iosTap } from "./iosHaptics";
 import { useAppPreference } from "../../lib/appPreferences";
+import { followUpsFor } from "../../lib/followUps";
 
 export type LinneaChatMode = "talk" | "notebook" | "cards";
 export const LINNEA_CHAT_MODE_KEY = "bonamind_auraChatMode";
@@ -284,6 +285,37 @@ function Starters({
   );
 }
 
+/** What to say next, written by Prof. Linnea for her latest answer. */
+function FollowUps({
+  messages,
+  onSendPrompt,
+  paper = false,
+}: {
+  messages: Message[];
+  onSendPrompt: (p: string) => void;
+  paper?: boolean;
+}) {
+  const options = followUpsFor(messages);
+  if (options.length === 0) return null;
+  return (
+    <div className={`ios-talk-starters ${paper ? "is-paper" : ""}`}>
+      {options.map((text) => (
+        <button
+          key={text}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            iosTap();
+            onSendPrompt(text);
+          }}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── Talk ──────────────────────────────────────────────────────────────────
 
 function TalkMode({
@@ -391,6 +423,7 @@ function TalkMode({
           ))}
         </div>
       )}
+      {state === "idle" && <FollowUps messages={messages} onSendPrompt={onSendPrompt} />}
 
       <div className="ios-talk-controls">
         <button
@@ -516,6 +549,7 @@ function NotebookMode({
           ),
         )
       )}
+      {!isStreaming && <FollowUps messages={messages} onSendPrompt={onSendPrompt} paper />}
       {made.length > 0 && (
         <div className="ios-note-made">
           <Check aria-hidden /> {made.length} {made.length === 1 ? "card" : "cards"} made from this
@@ -673,6 +707,7 @@ function CardsMode({
           />
         ),
       )}
+      {!isStreaming && <FollowUps messages={messages} onSendPrompt={onSendPrompt} />}
     </div>
   );
 }
