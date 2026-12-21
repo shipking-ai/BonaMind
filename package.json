@@ -1,6 +1,6 @@
 {
   "name": "bonamind",
-  "version": "2.3.8",
+  "version": "2.3.9",
   "private": true,
   "engines": {
     "node": ">=22.22.2"
@@ -41,6 +41,6 @@
     "url": "https://github.com/shipking-ai/BonaMind/issues"
   },
   "devDependencies": {
-    "concurrently": "^10.0.0"
+    "concurrently": "^10.1.0"
   }
 }
