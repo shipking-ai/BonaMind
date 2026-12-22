@@ -3,12 +3,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 let ipCounter = 0;
 
-export function makeRes(): VercelResponse & { state: { status: number; body: any } } {
-  const state = { status: 200, body: null as any };
+export function makeRes(): VercelResponse & { state: { status: number; body: any; headers: Record<string, string> } } {
+  const state = { status: 200, body: null as any, headers: {} as Record<string, string> };
   const res: any = {
     state,
     status(c: number) { state.status = c; return res; },
-    setHeader() { return res; },
+    setHeader(name: string, value: string) { state.headers[name.toLowerCase()] = value; return res; },
     send(b: any) { state.body = typeof b === 'string' ? JSON.parse(b) : b; return res; },
     json(b: any) { state.body = b; return res; },
     end() { return res; },
@@ -21,6 +21,8 @@ export interface CallOptions {
   body?: unknown;
   headers?: Record<string, string>;
   ip?: string;
+  /** Extra query-string values, as Vercel merges them into req.query. */
+  query?: Record<string, string>;
 }
 
 export async function call(path: string, opts: CallOptions = {}) {
@@ -28,7 +30,7 @@ export async function call(path: string, opts: CallOptions = {}) {
   const ip = opts.ip || `10.0.0.${++ipCounter}`;
   const req: any = {
     method: opts.method || 'POST',
-    query: { path },
+    query: { ...opts.query, path },
     headers: {
       'content-type': 'application/json',
       'x-forwarded-for': ip,
@@ -39,5 +41,5 @@ export async function call(path: string, opts: CallOptions = {}) {
     url: `/api/${path}`,
   };
   await handler(req, res);
-  return { status: res.state.status, body: res.state.body };
+  return { status: res.state.status, body: res.state.body, headers: res.state.headers };
 }

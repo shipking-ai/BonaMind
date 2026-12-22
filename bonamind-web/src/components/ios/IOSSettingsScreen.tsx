@@ -22,6 +22,7 @@ import {
   Bell,
   Clock,
   Flame,
+  GraduationCap,
   Headphones,
   Layers,
   Moon,
@@ -42,6 +43,7 @@ import {
   IOSSwitch,
 } from "./IOSPrimitives";
 import { iosTap } from "./iosHaptics";
+import { useSchoologyAvailable } from "../../hooks/useSchoologyAvailable";
 import { IOS_CARD_STYLE_KEY, type IOSCardStyle } from "./IOSStudySession";
 
 const REMINDER_TIMES = [
@@ -67,6 +69,7 @@ export function IOSSettingsScreen() {
   const navigate = useNavigate();
   const workspace = useDashboardWorkspace();
   const user = workspace?.user;
+  const schoology = useSchoologyAvailable();
 
   const [dailyGoal, setDailyGoal] = useAppPreference("bonamind_dailyGoal", "20");
   const [textToSpeech, setTextToSpeech] = useAppPreference("bonamind_textToSpeech", false);
@@ -243,6 +246,14 @@ export function IOSSettingsScreen() {
           chevron
           onClick={() => navigate("/dashboard/settings/all")}
         />
+        {schoology && (
+          <IOSRow
+            leading={<IOSIconTile icon={GraduationCap} color="var(--ios-blue)" />}
+            title="Schoology"
+            chevron
+            onClick={() => navigate("/dashboard/schoology")}
+          />
+        )}
         <IOSRow
           leading={<IOSIconTile icon={Star} color="var(--ios-yellow)" />}
           title="Privacy Policy"

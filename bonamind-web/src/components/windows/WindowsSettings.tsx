@@ -10,6 +10,7 @@ import { useAppPreference } from '../../lib/appPreferences';
 import { isAdminOrHigher } from '../../utils/permissions';
 import { DesktopSettingsSection } from '../../desktop/DesktopSettingsSection';
 import { WindowsUpdates } from './WindowsUpdates';
+import { useSchoologyAvailable } from '../../hooks/useSchoologyAvailable';
 
 const THEMES: Array<{ value: 'light' | 'dark' | 'system'; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -22,6 +23,7 @@ export function WindowsSettings() {
   const { theme, setTheme } = useTheme();
   const [goal, setGoal] = useAppPreference<string>('bonamind_dailyGoal', '20');
   const user = ws.user;
+  const schoology = useSchoologyAvailable();
 
   return (
     <div className="win-page">
@@ -58,6 +60,18 @@ export function WindowsSettings() {
         <div className="win-group" style={{ paddingTop: 8 }}>
           <DesktopSettingsSection />
         </div>
+
+        {schoology && (
+          <>
+            <h2 className="win-section-label">Schoology</h2>
+            <div className="win-group">
+              <div className="win-field">
+                <span className="win-field-label">Courses</span>
+                <Link to="/dashboard/schoology">Make cards from Schoology</Link>
+              </div>
+            </div>
+          </>
+        )}
 
         <h2 className="win-section-label">Updates</h2>
         <WindowsUpdates />

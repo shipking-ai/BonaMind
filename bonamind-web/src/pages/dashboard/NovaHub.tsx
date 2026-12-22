@@ -29,6 +29,7 @@ import IOSSettingsScreen from "../../components/ios/IOSSettingsScreen";
 const AIChatPage = React.lazy(() => import("../../components/chat/AIChatPage"));
 const GeneratorPage = React.lazy(() => import("../generator/GeneratorPage"));
 const SettingsPage = React.lazy(() => import("../settings/SettingsPage"));
+const SchoologyPage = React.lazy(() => import("../integrations/SchoologyPage"));
 const StudyModeRoute = React.lazy(() => import("../study/StudyModePage"));
 const SparkReviewRoute = React.lazy(() => import("./SparkReviewPage"));
 const StudyToolsRoute = React.lazy(() => import("../study/StudyToolsPage"));
@@ -104,6 +105,8 @@ const NovaHub: React.FC<NovaHubProps> = (props) => {
             <Route path="/classes" element={<ClassroomsPage />} />
             <Route path="/classes/:id" element={<ClassDetailPage />} />
             <Route path="/settings" element={isWindows ? <WindowsSettings /> : isIOS ? <IOSSettingsScreen /> : resolveDashboardSurface(isMobileApp, '/settings') === 'android-settings' ? <AndroidSettingsScreen /> : <SettingsPage />} />
+            {/* Schoology import; Schoology's sign-in sends the user back here. */}
+            <Route path="/schoology" element={<SchoologyPage />} />
             {/* The full settings page, reached from the iPhone's Settings screen. */}
             <Route path="/settings/all" element={<SettingsPage />} />
             {/* Unknown dashboard paths land on the dashboard home. An absolute

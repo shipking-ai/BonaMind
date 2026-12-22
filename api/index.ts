@@ -1362,6 +1362,12 @@ async function handleStripe(req: VercelRequest, res: VercelResponse, action?: st
 
 // Integration endpoints
 async function handleIntegrations(req: VercelRequest, res: VercelResponse, action?: string) {
+  // Schoology has its own handler: its callback arrives from Schoology with no
+  // BonaMind login, and its tokens never touch user_metadata.
+  if (action?.startsWith('schoology/')) {
+    return handleSchoology(req, res, action.slice('schoology/'.length));
+  }
+
   const { createClient } = await import('@supabase/supabase-js');
   const supabase = createClient(
     process.env.SUPABASE_URL || '',
@@ -1468,44 +1474,153 @@ async function handleIntegrations(req: VercelRequest, res: VercelResponse, actio
       return json(res, 200, { success: true });
     }
 
-    case 'schoology/connect': {
-      const { consumerKey, accessToken } = req.body || {};
-      const metadata = user.user_metadata || {};
-      const integrations = metadata.integrations || {};
-
-      await supabase.auth.admin.updateUserById(user.id, {
-        user_metadata: {
-          ...metadata,
-          integrations: {
-            ...integrations,
-            schoology: {
-              connected: true,
-              consumerKey,
-              accessToken,
-              connectedAt: Date.now()
-            }
-          }
-        }
-      });
-      return json(res, 200, { success: true });
-    }
-
-    case 'schoology/disconnect': {
-      const metadata = user.user_metadata || {};
-      const integrations = metadata.integrations || {};
-      delete integrations.schoology;
-
-      await supabase.auth.admin.updateUserById(user.id, {
-        user_metadata: {
-          ...metadata,
-          integrations
-        }
-      });
-      return json(res, 200, { success: true });
-    }
-
     default:
       return json(res, 400, { error: 'Invalid integration action' });
+  }
+}
+
+/**
+ * Schoology import (issue #244). The OAuth 1.0a exchange and every Schoology
+ * call happen here; see api/_lib/schoology.ts for the flow.
+ */
+async function handleSchoology(req: VercelRequest, res: VercelResponse, action: string) {
+  const schoology = await import('./_lib/schoology.js');
+
+  if (action === 'callback') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+    const query = req.query as Record<string, unknown>;
+    res.status(302).setHeader('Location', schoology.returnTarget(APP_ORIGIN, query.to, query));
+    res.end();
+    return;
+  }
+
+  if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+  const user = await authenticateUser(req, res);
+  if (!user) return;
+
+  const keys = schoology.schoologyKeys();
+  const { createClient } = await import('@supabase/supabase-js');
+  const supabase = createClient(
+    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '',
+    process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  );
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const connections = () => supabase.from('schoology_connections');
+  const requests = () => supabase.from('schoology_oauth_requests');
+
+  if (action === 'status') {
+    if (!keys) return json(res, 200, { available: false, connected: false });
+    const { data } = await connections().select('connected_at').eq('user_id', user.id).maybeSingle();
+    return json(res, 200, { available: true, connected: !!data });
+  }
+
+  if (action === 'disconnect') {
+    const { error } = await connections().delete().eq('user_id', user.id);
+    if (error) return json(res, 500, { error: "Couldn't disconnect Schoology. Try again." });
+    return json(res, 200, { success: true });
+  }
+
+  if (!keys) {
+    return json(res, 503, { error: "Schoology import isn't set up yet.", code: 'schoology_unavailable' });
+  }
+
+  try {
+    switch (action) {
+      case 'start': {
+        const host = schoology.normalizeSchoologyHost(body.host);
+        if (!host) {
+          return json(res, 400, { error: "That isn't a Schoology address. It looks like yourschool.schoology.com." });
+        }
+        const to = body.returnTo === 'app' ? 'app' : 'web';
+        const request = await schoology.requestToken(keys);
+        await requests().delete().eq('user_id', user.id);
+        await requests().delete().lt('created_at', new Date(Date.now() - schoology.REQUEST_TTL_MS).toISOString());
+        const { error } = await requests().insert({
+          oauth_token: request.token,
+          token_secret: request.secret,
+          user_id: user.id,
+          created_at: new Date().toISOString(),
+        });
+        if (error) throw new Error(`Saving the Schoology sign-in failed: ${error.message}`);
+        return json(res, 200, {
+          url: schoology.authorizeUrl(host, request.token, schoology.callbackUrl(APP_ORIGIN, to)),
+        });
+      }
+
+      case 'finish': {
+        if (!schoology.isOAuthToken(body.oauth_token)) {
+          return json(res, 400, { error: 'Missing the Schoology sign-in. Try connecting again.' });
+        }
+        const verifier = schoology.isOAuthToken(body.oauth_verifier) ? body.oauth_verifier : undefined;
+        const { data: pending } = await requests()
+          .select('user_id, token_secret, created_at')
+          .eq('oauth_token', body.oauth_token)
+          .maybeSingle();
+        const expired = { error: 'That Schoology sign-in has expired. Try connecting again.', code: 'schoology_expired' };
+        if (!pending) return json(res, 410, expired);
+        if (pending.user_id !== user.id) {
+          return json(res, 403, { error: 'This Schoology sign-in was started from a different BonaMind account.' });
+        }
+        await requests().delete().eq('oauth_token', body.oauth_token);
+        if (Date.now() - Date.parse(pending.created_at) > schoology.REQUEST_TTL_MS) return json(res, 410, expired);
+
+        const access = await schoology.accessToken(
+          keys,
+          { token: body.oauth_token, secret: pending.token_secret },
+          verifier
+        );
+        const uid = await schoology.schoologyUserId(keys, access);
+        const { error } = await connections().upsert(
+          {
+            user_id: user.id,
+            schoology_uid: uid,
+            access_token: access.token,
+            access_token_secret: access.secret,
+            connected_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+        if (error) throw new Error(`Saving the Schoology connection failed: ${error.message}`);
+        return json(res, 200, { connected: true });
+      }
+
+      case 'courses':
+      case 'import': {
+        const { data: connection } = await connections()
+          .select('schoology_uid, access_token, access_token_secret')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!connection) return json(res, 409, { error: 'Connect Schoology first.', code: 'schoology_not_connected' });
+        const token = { token: connection.access_token, secret: connection.access_token_secret };
+
+        if (action === 'courses') {
+          const data = await schoology.schoologyJson(`/users/${connection.schoology_uid}/sections`, keys, token);
+          return json(res, 200, { courses: schoology.courseList(data) });
+        }
+
+        const sectionId = typeof body.sectionId === 'string' && /^\d{1,20}$/.test(body.sectionId) ? body.sectionId : null;
+        if (!sectionId) return json(res, 400, { error: 'Pick a course to import.' });
+        const material = await schoology.loadCourseMaterial(sectionId, keys, token);
+        const text = schoology.courseMaterialText(material);
+        if (!text) {
+          return json(res, 422, {
+            error: 'That course has no assignments, pages or files to study from yet.',
+            code: 'schoology_empty',
+          });
+        }
+        return json(res, 200, { title: material.title, text });
+      }
+
+      default:
+        return json(res, 404, { error: 'Not found' });
+    }
+  } catch (err) {
+    if (err instanceof schoology.SchoologyAuthError) {
+      await connections().delete().eq('user_id', user.id);
+      return json(res, 409, { error: 'Schoology signed you out. Connect it again.', code: 'schoology_reconnect' });
+    }
+    console.error('[schoology]', action, err instanceof Error ? err.message : err);
+    return json(res, 502, { error: "Couldn't reach Schoology. Try again in a minute." });
   }
 }
 

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronRight,
+  GraduationCap,
   Download,
   LogOut,
   Moon,
@@ -33,6 +34,7 @@ import { useReminderSync } from "../../hooks/useReminderSync";
 import { useVoiceOptions } from "../../hooks/useVoiceOptions";
 import { BonaSpeech } from "../../lib/bonaSpeech";
 import { deviceName, isAndroidApp } from "../../lib/platform";
+import { useSchoologyAvailable } from "../../hooks/useSchoologyAvailable";
 import { SPOKEN_REMINDER_MESSAGES, currentReminderMessage, type SpokenReminderMode } from "../../lib/reminderSchedule";
 import {
   resetRandomVoice,
@@ -186,6 +188,7 @@ export default function AndroidSettingsScreen() {
   const workspace = useDashboardWorkspace();
   const userId = useCurrentUserId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const schoology = useSchoologyAvailable();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [editingName, setEditingName] = useState(false);
   // Masked by default and never persisted: revealing is a per-visit decision,
@@ -889,6 +892,19 @@ export default function AndroidSettingsScreen() {
           />
         </AndroidSettingRow>
       </AndroidSettingsSection>
+
+      {schoology && (
+        <AndroidSettingsSection icon={GraduationCap} title="Schoology" detail="Turn your courses into cards.">
+          <button
+            type="button"
+            className="android-settings-action"
+            onClick={() => navigate("/dashboard/schoology")}
+          >
+            <GraduationCap className="h-4 w-4" aria-hidden /> Make cards from Schoology
+            <ChevronRight className="ml-auto h-4 w-4" aria-hidden />
+          </button>
+        </AndroidSettingsSection>
+      )}
 
       <AndroidSettingsSection
         icon={RefreshCw}
