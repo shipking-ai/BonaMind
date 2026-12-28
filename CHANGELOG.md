@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The admin revenue report** showed every figure as zero, because it asked
+  Stripe for more subscriptions at once than Stripe allows. It now reads them
+  all, and says so when Stripe can't be reached
+
 ## [2.3.9] - 2026-12-21
 
 ### Changed
