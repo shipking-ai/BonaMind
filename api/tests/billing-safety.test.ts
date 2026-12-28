@@ -127,14 +127,43 @@ describe('webhook: no billing change is silently lost', () => {
 
   it('starts the grace period when a subscription goes past due', async () => {
     await webhook('customer.subscription.updated', subscription({ status: 'past_due' }));
-    expect(Date.parse(savedUser().user_metadata.last_payment_failure_at)).not.toBeNaN();
+    expect(Date.parse(savedUser().app_metadata.past_due_since)).not.toBeNaN();
+  });
+
+  const started = '2026-12-01T00:00:00.000Z';
+  const overdue = (over: any = {}) => signIn({
+    ...baseUser,
+    app_metadata: { subscription_status: 'past_due', past_due_since: started, ...over },
+    user_metadata: { last_payment_failure_at: '2026-12-20T00:00:00.000Z' },
   });
 
   it('does not restart a grace period already running', async () => {
-    const started = '2026-12-01T00:00:00.000Z';
-    signIn({ ...baseUser, app_metadata: { subscription_status: 'past_due' }, user_metadata: { last_payment_failure_at: started } });
+    overdue();
     await webhook('customer.subscription.updated', subscription({ status: 'past_due' }));
-    expect(savedUser().user_metadata.last_payment_failure_at).toBe(started);
+    expect(savedUser().app_metadata.past_due_since).toBe(started);
+  });
+
+  it('does not restart it when Stripe retries the card and fails again', async () => {
+    overdue();
+    stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'past_due' }));
+    await webhook('invoice.payment_failed', { subscription: 'sub_1', amount_due: 799, currency: 'usd', created: 1 });
+    expect(savedUser().app_metadata.past_due_since).toBe(started);
+  });
+
+  it('keeps access ended when a retry fails after the grace period', async () => {
+    overdue({ subscription_status: 'expired' });
+    stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'past_due' }));
+    await webhook('invoice.payment_failed', { subscription: 'sub_1', amount_due: 799, currency: 'usd', created: 1 });
+    expect(savedUser().app_metadata).toMatchObject({ subscription_status: 'expired', past_due_since: started });
+    expect(savedUser().user_metadata.subscription_status).toBe('expired');
+  });
+
+  it('restores access and clears the date once the customer pays', async () => {
+    overdue({ subscription_status: 'expired' });
+    stripe.subscriptions.retrieve.mockResolvedValue(subscription());
+    await webhook('invoice.payment_succeeded', { subscription: 'sub_1', amount_paid: 799, currency: 'usd' });
+    // null, not absent: Supabase merges, so a key left out would stay saved.
+    expect(savedUser().app_metadata).toMatchObject({ subscription_status: 'active', past_due_since: null });
   });
 });
 

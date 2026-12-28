@@ -103,12 +103,11 @@ describe('POST /api/subscription (entitlement lookup)', () => {
       data: {
         user: {
           id: USER_ID,
-          app_metadata: { subscription_status: 'past_due' },
-          user_metadata: {
+          app_metadata: {
             subscription_status: 'past_due',
-            plan: 'Pro',
-            last_payment_failure_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+            past_due_since: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
           },
+          user_metadata: { subscription_status: 'past_due', plan: 'Pro' },
         },
       },
       error: null,
@@ -129,11 +128,15 @@ describe('POST /api/subscription (entitlement lookup)', () => {
       data: {
         user: {
           id: USER_ID,
-          app_metadata: { subscription_status: 'past_due' },
-          user_metadata: {
+          app_metadata: {
             subscription_status: 'past_due',
+            past_due_since: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(), // 10 days ago
+          },
+          // The display copy never decides access, whatever it says.
+          user_metadata: {
+            subscription_status: 'active',
             plan: 'Pro',
-            last_payment_failure_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(), // 10 days ago
+            last_payment_failure_at: new Date().toISOString(),
           },
         },
       },
@@ -159,11 +162,11 @@ describe('dunning grace window (isPastDueExpired)', () => {
   it('is false within the grace window, true after it', () => {
     const now = Date.now();
     expect(isPastDueExpired(
-      { subscription_status: 'past_due', last_payment_failure_at: new Date(now - 2 * DAY).toISOString() },
+      { subscription_status: 'past_due', past_due_since: new Date(now - 2 * DAY).toISOString() },
       now,
     )).toBe(false);
     expect(isPastDueExpired(
-      { subscription_status: 'past_due', last_payment_failure_at: new Date(now - 8 * DAY).toISOString() },
+      { subscription_status: 'past_due', past_due_since: new Date(now - 8 * DAY).toISOString() },
       now,
     )).toBe(true);
   });
@@ -198,11 +201,9 @@ describe('GET /api/cron/dunning (scheduled maintenance)', () => {
           {
             id: '00000000-0000-4000-8000-00000000a001',
             email: 'expired@example.com',
-            user_metadata: {
-              subscription_status: 'past_due',
-              plan: 'Pro',
-              last_payment_failure_at: pastGrace,
-            },
+            app_metadata: { role: 'student', subscription_status: 'past_due', past_due_since: pastGrace },
+            // The display copy never decides access, whatever it says.
+            user_metadata: { subscription_status: 'active', plan: 'Pro' },
           },
           // trialing, ends in 2 days, no reminder yet → 3-day reminder
           {
@@ -243,6 +244,8 @@ describe('GET /api/cron/dunning (scheduled maintenance)', () => {
     expect(supabase.auth.admin.updateUserById).toHaveBeenCalledWith(
       '00000000-0000-4000-8000-00000000a001',
       expect.objectContaining({
+        // The date stays, so a later failed retry can't start a new week.
+        app_metadata: { role: 'student', subscription_status: 'expired', past_due_since: pastGrace },
         user_metadata: expect.objectContaining({ subscription_status: 'expired', plan: 'Starter' }),
       }),
     );

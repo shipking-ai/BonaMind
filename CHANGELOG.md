@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The admin revenue report** showed every figure as zero, because it asked
   Stripe for more subscriptions at once than Stripe allows. It now reads them
   all, and says so when Stripe can't be reached
+- **The 7-day grace period after a failed payment** is counted from the first
+  failure. Each time Stripe retried the card and failed, the 7 days started
+  again
 
 ## [2.3.9] - 2026-12-21
 
