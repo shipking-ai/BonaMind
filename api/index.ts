@@ -1068,10 +1068,11 @@ async function handleCoupons(req: VercelRequest, res: VercelResponse, action?: s
 // treated as expired (the cron downgrades the metadata itself).
 const DUNNING_GRACE_DAYS = Number(process.env.DUNNING_GRACE_DAYS || 7);
 
-export function isPastDueExpired(metadata: Record<string, unknown>, now = Date.now()): boolean {
-  if (metadata.subscription_status !== 'past_due') return false;
-  const failedAt = typeof metadata.last_payment_failure_at === 'string'
-    ? Date.parse(metadata.last_payment_failure_at)
+/** Takes app_metadata: both fields are written only by the server. */
+export function isPastDueExpired(appMetadata: Record<string, unknown>, now = Date.now()): boolean {
+  if (appMetadata.subscription_status !== 'past_due') return false;
+  const failedAt = typeof appMetadata.past_due_since === 'string'
+    ? Date.parse(appMetadata.past_due_since)
     : NaN;
   if (Number.isNaN(failedAt)) return true; // past_due with no timestamp — treat as expired
   return now - failedAt > DUNNING_GRACE_DAYS * 24 * 60 * 60 * 1000;
@@ -1103,7 +1104,7 @@ async function handleSubscription(req: VercelRequest, res: VercelResponse, actio
   const { data: userData } = await supabase.auth.admin.getUserById(caller.id);
   if (!userData?.user) return json(res, 404, { error: 'User not found' });
 
-  const metadata = userData.user.user_metadata || {};
+  const appMetadata = userData.user.app_metadata || {};
   // Entitlement comes from app_metadata, which only the service-role key can
   // write. user_metadata is client-writable — reading status from there let
   // any user grant themselves a subscription with a single updateUser call.
@@ -1115,12 +1116,12 @@ async function handleSubscription(req: VercelRequest, res: VercelResponse, actio
 
   // Grace-period enforcement: a past_due user keeps access during the dunning
   // window, then reads as expired here even before the cron downgrades them.
-  if (isPastDueExpired(metadata)) {
+  if (isPastDueExpired(appMetadata)) {
     return json(res, 200, {
       subscribed: false,
       status: 'expired',
       plan: 'Starter',
-      graceEndedAt: metadata.last_payment_failure_at || null,
+      graceEndedAt: appMetadata.past_due_since || null,
     });
   }
 
@@ -2212,7 +2213,6 @@ async function handleCron(req: VercelRequest, res: VercelResponse, action?: stri
   }
 
   const now = Date.now();
-  const graceMs = DUNNING_GRACE_DAYS * 24 * 60 * 60 * 1000;
   const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
   const oneDayMs = 24 * 60 * 60 * 1000;
 
@@ -2234,14 +2234,15 @@ async function handleCron(req: VercelRequest, res: VercelResponse, action?: stri
       const name = (meta.full_name as string) || email.split('@')[0] || 'there';
 
       // --- Job 1: dunning escalation ---
-      if (meta.subscription_status === 'past_due') {
-        const failedAt = typeof meta.last_payment_failure_at === 'string' ? Date.parse(meta.last_payment_failure_at) : NaN;
-        if (Number.isNaN(failedAt) || now - failedAt > graceMs) {
+      const appMeta = (user.app_metadata || {}) as Record<string, unknown>;
+      if (appMeta.subscription_status === 'past_due') {
+        if (isPastDueExpired(appMeta, now)) {
           try {
             await supabase.auth.admin.updateUserById(user.id, {
               // Spread existing app_metadata: updateUserById replaces
               // wholesale, and a bare object would wipe app_metadata.role.
-              app_metadata: { ...(user.app_metadata || {}), subscription_status: 'expired' },
+              // past_due_since stays, so a later failed retry can't restart it.
+              app_metadata: { ...appMeta, subscription_status: 'expired' },
               user_metadata: { ...meta, subscription_status: 'expired', plan: 'Starter' },
             });
             summary.dunningExpired++;

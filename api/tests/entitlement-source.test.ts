@@ -269,8 +269,8 @@ describe('/api/subscription reports the plan from app_metadata', () => {
 
   it('reports Starter once the dunning grace window has run out', async () => {
     subscriber(
-      { subscription_status: 'past_due' },
-      { subscription_status: 'past_due', last_payment_failure_at: '2000-01-01T00:00:00Z', plan: 'Pro' },
+      { subscription_status: 'past_due', past_due_since: '2000-01-01T00:00:00Z' },
+      { subscription_status: 'past_due', plan: 'Pro' },
     );
     const { body } = await call('subscription', { ...AUTHED, body: {} });
     expect(body).toMatchObject({ subscribed: false, status: 'expired', plan: 'Starter' });

@@ -89,10 +89,10 @@ interface UserLike {
  * Whether a user may use paid features right now.
  *
  * `past_due` is intentionally NOT entitled here. The dunning grace period is
- * handled separately in api/index.ts (isPastDueExpired) because it needs the
- * failure timestamp, which is display-side metadata. Callers that must honour
- * the grace window should use that helper; callers gating an expensive
- * operation should use this one and fail closed.
+ * handled separately in api/index.ts (isPastDueExpired), measured from
+ * `app_metadata.past_due_since`. Callers that must honour the grace window
+ * should use that helper; callers gating an expensive operation should use
+ * this one and fail closed.
  *
  * `now` exists so the trial/pre-arm grace window can be tested against a fixed
  * clock. readSubscriptionStatus takes one; this had no way to forward it, so a
@@ -161,11 +161,30 @@ export function hasSubscribed(user: UserLike | null | undefined): boolean {
  * The key is omitted rather than set to null so the whole record can be
  * replaced, and so a re-subscribe after a cancellation does not inherit a
  * marker that would expire the new trial immediately.
+ *
+ * `past_due_since` is when the first payment failed, and the grace period runs
+ * from it. Stripe retries the card for weeks, so a repeat failure keeps the
+ * first date, and an account whose grace period has ended stays `expired`.
+ * Only a working subscription clears it, with an explicit null: Supabase
+ * merges this patch, so a key left out would stay saved.
  */
 export function entitlementPatch(
   existingAppMetadata: Record<string, unknown> | null | undefined,
   status: SubscriptionStatus,
 ): Record<string, unknown> {
   const { trial_armed_at: _stalePreArm, ...preserved } = existingAppMetadata ?? {};
-  return { ...preserved, subscription_status: status };
+  const since = preserved.past_due_since;
+  if (status === 'past_due') {
+    const graceEnded = preserved.subscription_status === 'expired' && Boolean(since);
+    return {
+      ...preserved,
+      subscription_status: graceEnded ? 'expired' : status,
+      past_due_since: since || new Date().toISOString(),
+    };
+  }
+  return {
+    ...preserved,
+    subscription_status: status,
+    ...(since && ENTITLED.has(status) ? { past_due_since: null } : {}),
+  };
 }

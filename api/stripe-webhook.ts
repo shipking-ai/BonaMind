@@ -336,9 +336,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // entitlementPatch also drops the checkout pre-arm marker. user_metadata is
   // client-writable and only ever display data.
   const saveStatus = async (user: User, status: string, display: Record<string, unknown>) => {
+    const appMetadata = entitlementPatch(user.app_metadata, status as SubscriptionStatus);
     const { error } = await supabase.auth.admin.updateUserById(user.id, {
-      app_metadata: entitlementPatch(user.app_metadata, status as SubscriptionStatus),
-      user_metadata: { ...(user.user_metadata || {}), subscription_status: status, ...display },
+      app_metadata: appMetadata,
+      user_metadata: {
+        ...(user.user_metadata || {}),
+        subscription_status: appMetadata.subscription_status,
+        ...display,
+      },
     });
     if (error) throw new Error(`Could not save the subscription status: ${error.message}`);
   };
@@ -351,18 +356,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return others.find((other) => other.id !== subscription.id && grantsAccess(other)) ?? subscription;
   };
 
-  const displayFor = (subscription: Stripe.Subscription, user: User) => ({
+  const displayFor = (subscription: Stripe.Subscription) => ({
     stripe_customer_id: customerIdOf(subscription),
     stripe_subscription_id: subscription.id,
     plan: grantsAccess(subscription) ? 'Pro' : 'Starter',
     trial_end: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
     // A (re)activation supersedes any dunning state.
     ...(grantsAccess(subscription) ? { payment_failure_count: 0, last_payment_failure_at: null } : {}),
-    // The grace period is measured from this date, and without one it counts
-    // as already over.
-    ...(subscription.status === 'past_due'
-      ? { last_payment_failure_at: user.user_metadata?.last_payment_failure_at || new Date().toISOString() }
-      : {}),
   });
 
   try {
@@ -376,7 +376,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!user) break;
         const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
         await saveStatus(user, subscription.status, {
-          ...displayFor(subscription, user),
+          ...displayFor(subscription),
           stripe_customer_id: session.customer as string,
           plan: 'Pro',
         });
@@ -406,7 +406,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Events can arrive late or out of order, and a retried one can be days
         // old. Save what Stripe says now, not what it said then.
         const subscription = await preferPaying(await stripe.subscriptions.retrieve(changed.id), user);
-        await saveStatus(user, subscription.status, displayFor(subscription, user));
+        await saveStatus(user, subscription.status, displayFor(subscription));
         break;
       }
 
@@ -419,7 +419,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!user) break;
         const remaining = await preferPaying(ended, user);
         if (grantsAccess(remaining)) {
-          await saveStatus(user, remaining.status, displayFor(remaining, user));
+          await saveStatus(user, remaining.status, displayFor(remaining));
           break;
         }
         await saveStatus(user, 'canceled', { plan: 'Starter', trial_end: null });
