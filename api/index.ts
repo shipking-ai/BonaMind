@@ -1933,28 +1933,31 @@ async function handleAudit(req: VercelRequest, res: VercelResponse, action?: str
 
 // --- Stripe Revenue/Metrics Endpoint ---
 
+/** Everything in a Stripe list. One request returns at most 100. */
+async function everyPage<T>(list: AsyncIterable<T>): Promise<T[]> {
+  const items: T[] = [];
+  for await (const item of list) items.push(item);
+  return items;
+}
+
 async function handleAdminRevenue(req: VercelRequest, res: VercelResponse) {
   try {
     const Stripe = (await import('stripe')).default;
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
 
-    // Fetch active subscriptions (limit 1000 for scale)
-    const activeSubscriptions = await stripe.subscriptions.list({
-      status: 'active',
-      limit: 1000,
-    });
-
-    const trialingSubscriptions = await stripe.subscriptions.list({
-      status: 'trialing',
-      limit: 100,
-    });
+    const thirtyDaysAgo = Math.floor(Date.now() / 1000) - 30 * 86400;
+    const [activeSubscriptions, trialingSubscriptions, recentCharges] = await Promise.all([
+      everyPage(stripe.subscriptions.list({ status: 'active', limit: 100 })),
+      everyPage(stripe.subscriptions.list({ status: 'trialing', limit: 100 })),
+      everyPage(stripe.charges.list({ created: { gte: thirtyDaysAgo }, limit: 100 })),
+    ]);
 
     // Calculate MRR from active subscriptions
     let mrr = 0;
     const planCounts: Record<string, number> = {};
     const currencyBreakdown: Record<string, number> = {};
 
-    activeSubscriptions.data.forEach((sub: any) => {
+    activeSubscriptions.forEach((sub: any) => {
       const items = sub.items?.data || [];
       items.forEach((item: any) => {
         const unitAmount = item.price?.unit_amount || 0;
@@ -1978,23 +1981,17 @@ async function handleAdminRevenue(req: VercelRequest, res: VercelResponse) {
 
     mrr = Math.round(mrr);
 
-    // Fetch revenue from recent successful charges (last 30 days)
-    const thirtyDaysAgo = Math.floor(Date.now() / 1000) - 30 * 86400;
-    const recentCharges = await stripe.charges.list({
-      limit: 100,
-      created: { gte: thirtyDaysAgo },
-    });
-
-    const recentRevenue = recentCharges.data
+    // Revenue from successful charges in the last 30 days
+    const recentRevenue = recentCharges
       .filter((c: any) => c.paid)
       .reduce((sum: number, c: any) => sum + c.amount, 0);
 
     return json(res, 200, {
       mrr,
       arr: mrr * 12,
-      activeSubscriptions: activeSubscriptions.data.length,
-      trialingSubscriptions: trialingSubscriptions.data.length,
-      totalCustomers: String(activeSubscriptions.data.length),
+      activeSubscriptions: activeSubscriptions.length,
+      trialingSubscriptions: trialingSubscriptions.length,
+      totalCustomers: String(activeSubscriptions.length),
       planBreakdown: planCounts,
       currencyBreakdown,
       recentRevenue: Math.round(recentRevenue / 100),
@@ -2002,19 +1999,9 @@ async function handleAdminRevenue(req: VercelRequest, res: VercelResponse) {
     });
   } catch (err: any) {
     console.error('Revenue fetch error:', err);
-    // Return partial data on failure instead of 500
-    return json(res, 200, {
-      mrr: 0,
-      arr: 0,
-      activeSubscriptions: 0,
-      trialingSubscriptions: 0,
-      totalCustomers: '0',
-      planBreakdown: {},
-      currencyBreakdown: {},
-      recentRevenue: 0,
-      revenuePeriod: '30d',
-      error: err.message,
-    });
+    // Zeros here would read as "no income", which is how a broken request went
+    // unnoticed.
+    return json(res, 502, { error: "Couldn't load revenue from Stripe. Please try again." });
   }
 }
 
