@@ -106,5 +106,11 @@ points to 14 others, with no messages between people. The privacy policy sets
 
 ## Screenshots
 
-`../graphics/ios/`, from the real app with sample data in GitHub's iPhone
-simulator (the `ios-simulator` artifact of the Mobile iOS workflow).
+Not picked yet. Every run of the Mobile iOS workflow takes them from the real
+app with sample data; download its `ios-simulator` artifact. Before uploading:
+
+- Use a run on a Pro Max simulator, and check the size against App Store
+  Connect's list. The workflow picks the largest iPhone it finds.
+- Save them without transparency. The simulator's files have an alpha channel,
+  which Apple refuses.
+- Leave out the ones with diagnostic text at the bottom.
