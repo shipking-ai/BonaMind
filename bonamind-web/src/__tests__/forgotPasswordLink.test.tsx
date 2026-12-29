@@ -14,6 +14,7 @@ const shell = vi.hoisted(() => ({ app: false }));
 vi.mock('../lib/platform', () => ({
   isAppShell: () => shell.app,
   isDesktopApp: () => false,
+  isNativeApp: () => shell.app,
 }));
 vi.mock('../lib/nativeShim', () => ({
   Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' },
