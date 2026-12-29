@@ -42,9 +42,18 @@ const SWIPE = 110;
 /**
  * The words on a card. Text too long for the card scrolls inside it; only then
  * does it take the vertical gesture, so swiping up for Easy still works on
- * every card that fits.
+ * every card that fits. On paper the words are `ruled`: they bring the card's
+ * lines with them, so the two always line up.
  */
-function CardText({ className, children }: { className: string; children: string }) {
+function CardText({
+  className,
+  ruled = false,
+  children,
+}: {
+  className: string;
+  ruled?: boolean;
+  children: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [isLong, setIsLong] = useState(false);
   useLayoutEffect(() => {
@@ -59,7 +68,13 @@ function CardText({ className, children }: { className: string; children: string
   }, [children]);
   return (
     <div ref={ref} className={`ios-card-text ${className} ${isLong ? "is-long" : ""}`}>
-      <div>{children}</div>
+      {ruled ? (
+        <div className="ruled-area">
+          <div className="ruled-text">{children}</div>
+        </div>
+      ) : (
+        <div>{children}</div>
+      )}
     </div>
   );
 }
@@ -86,13 +101,17 @@ function CardFace({
         {side === "front" ? (
           <>
             <div className="ios-card-paper-deck">{deckTitle}</div>
-            <CardText className="ios-card-paper-question">{front}</CardText>
+            <CardText ruled className="ios-card-paper-question">
+              {front}
+            </CardText>
           </>
         ) : (
           <>
             <div className="ios-card-paper-recall">{front}</div>
             <div className="ios-card-paper-label">Answer</div>
-            <CardText className="ios-card-paper-answer">{back}</CardText>
+            <CardText ruled className="ios-card-paper-answer">
+              {back}
+            </CardText>
           </>
         )}
       </div>

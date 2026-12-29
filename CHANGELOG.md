@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Study cards on lined paper**: the words now sit on the lines, on both sides
+  of the card and while a long card scrolls, in the iPhone app and on the
+  website. Text centred on the card used to land between the lines or across them
 - **Your profile picture** now shows on the iPhone app's Today and Settings
   screens, which only drew initials. A picture you uploaded is also kept when
   you sign in with Google, instead of being replaced by Google's photo

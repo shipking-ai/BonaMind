@@ -1026,13 +1026,9 @@ export default function StudyModePage() {
                       <div className="shrink-0 text-[10px] text-[#B8B09A]">{index + 1} / {studyCards.length}</div>
                     </div>
                     <div
-                      className="relative flex-1 flex items-center justify-center mt-4"
-                      style={{ backgroundImage: 'repeating-linear-gradient(transparent, transparent 31px, #E8E3CC 31px, #E8E3CC 32px)' }}
+                      className="ruled-area flex-1 flex min-h-[96px] items-center justify-center mt-4"
                     >
-                      <div
-                        className="min-w-0 max-w-full text-[#1A1828] font-medium text-center text-xl [overflow-wrap:anywhere] sm:text-2xl"
-                        style={{ lineHeight: '32px', minHeight: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      >
+                      <div className="ruled-text min-w-0 max-w-full text-[#1A1828] font-medium text-center text-xl !leading-[32px] [overflow-wrap:anywhere] sm:text-2xl">
                         {currentCard?.front || ''}
                       </div>
                     </div>
@@ -1065,14 +1061,16 @@ export default function StudyModePage() {
                     animate={{ opacity: 1, y: 0, rotateY: 180 }}
                     exit={{ opacity: 0, y: -8, rotateY: 180 }}
                     transition={{ duration: 0.2, delay: 0.05 }}
-                    className="relative min-h-[340px] p-8 pb-12 pt-12 [overflow-wrap:anywhere] max-sm:px-6 short:min-h-[240px] short:py-6"
+                    className="relative flex min-h-[340px] flex-col p-8 pb-12 pt-12 [overflow-wrap:anywhere] max-sm:px-6 short:min-h-[240px] short:py-6"
                   >
                     <div className="text-sm text-[#6B6550] border-b border-dashed border-[#D4CFA8] pb-1">
                       {currentCard?.front || ''}
                     </div>
                     <div className="mt-2 text-[10px] uppercase tracking-widest text-[#8A8570]">Answer</div>
-                    <div className="mt-1 text-base font-medium text-[#1A1828] leading-snug">
-                      {currentCard?.back || ''}
+                    <div className="ruled-area mt-1 flex-1">
+                      <div className="ruled-text [--rule-at:26px] text-base font-medium text-[#1A1828] !leading-[32px]">
+                        {currentCard?.back || ''}
+                      </div>
                     </div>
                     {currentCard?.citations && currentCard.citations.length > 0 && currentCard.sourceLabel && (
                       <div className="mt-3 text-xs text-[#6B6550] leading-relaxed">
