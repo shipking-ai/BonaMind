@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1D0C0DE0000000000000007 /* BonaAppleSignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000008 /* BonaAppleSignInPlugin.swift */; };
+		A1D0C0DE0000000000000009 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE000000000000000A /* PrivacyInfo.xcprivacy */; };
 		AC7111A00000000000000001 /* StudySessionAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7111A00000000000000010 /* StudySessionAttributes.swift */; };
 		AC7111A00000000000000002 /* StudySessionLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7111A00000000000000011 /* StudySessionLiveActivity.swift */; };
 		AC7111A00000000000000003 /* BonaMindWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7111A00000000000000012 /* BonaMindWidgetsBundle.swift */; };
@@ -28,6 +30,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1D0C0DE0000000000000008 /* BonaAppleSignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonaAppleSignInPlugin.swift; sourceTree = "<group>"; };
+		A1D0C0DE000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1D0C0DE000000000000000B /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		AC7111A00000000000000010 /* StudySessionAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySessionAttributes.swift; sourceTree = "<group>"; };
 		AC7111A00000000000000011 /* StudySessionLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySessionLiveActivity.swift; sourceTree = "<group>"; };
 		AC7111A00000000000000012 /* BonaMindWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonaMindWidgetsBundle.swift; sourceTree = "<group>"; };
@@ -121,12 +126,15 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1D0C0DE0000000000000004 /* MainViewController.swift */,
 				A1D0C0DE0000000000000002 /* BonaListenPlugin.swift */,
+				A1D0C0DE0000000000000008 /* BonaAppleSignInPlugin.swift */,
 				AC7111A00000000000000014 /* BonaLiveActivityPlugin.swift */,
 				A1D0C0DE0000000000000006 /* BonaMindIntents.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				A1D0C0DE000000000000000A /* PrivacyInfo.xcprivacy */,
+				A1D0C0DE000000000000000B /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
@@ -253,6 +261,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A1D0C0DE0000000000000009 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,6 +285,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				A1D0C0DE0000000000000003 /* MainViewController.swift in Sources */,
 				A1D0C0DE0000000000000001 /* BonaListenPlugin.swift in Sources */,
+				A1D0C0DE0000000000000007 /* BonaAppleSignInPlugin.swift in Sources */,
 				A1D0C0DE0000000000000005 /* BonaMindIntents.swift in Sources */,
 				AC7111A00000000000000005 /* BonaLiveActivityPlugin.swift in Sources */,
 				AC7111A00000000000000004 /* StudySessionAttributes.swift in Sources */,
@@ -465,6 +475,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -487,6 +498,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;

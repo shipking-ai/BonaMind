@@ -158,7 +158,10 @@ value:
     US-only until that exists. The app re-checks the subscription on resume.
   - Push on iOS needs APNs (Apple Developer account) plus Firebase iOS
     config; until then `pushService` reports it unavailable.
-  - Next: Apple Developer Program, then a signed TestFlight job.
+  - Next: Apple Developer Program, then run the **iOS TestFlight** workflow
+    (written, never run). `store/ios/APP_STORE_CONNECT.md` has the setup steps
+    and what Apple would still reject; the biggest gap is asking permission
+    before study data goes to an AI company.
 - **Personal FSRS-6 tuning runs on the server.** The scheduler uses the
   official `ts-fsrs` (FSRS-6, long-term mode, whole-day intervals) and
   applies a personal vector only when it is 21 FSRS-6 numbers.

@@ -1,0 +1,155 @@
+name: iOS TestFlight
+
+# Builds the iPhone app signed by the company's Apple Developer team and sends
+# it to App Store Connect, where it appears under TestFlight. Run it by hand:
+# Actions -> iOS TestFlight -> Run workflow.
+#
+# NOT YET RUN. It needs the paid Apple Developer membership and the four
+# APPLE_/ASC_ secrets below; store/ios/APP_STORE_CONNECT.md says how to make
+# them. The unsigned builds that every pull request gets are mobile-ios.yml.
+#
+# Signing is automatic: with an App Store Connect API key, xcodebuild creates
+# the certificates and profiles itself, for the app and for its widgets.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: bonamind-web
+
+    steps:
+      - name: Check the signing secrets are set
+        working-directory: .
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set. See store/ios/APP_STORE_CONNECT.md."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+          cache-dependency-path: bonamind-web/package-lock.json
+
+      # The same public values as mobile-ios.yml, plus Sign in with Apple.
+      # PostHog and Sentry are left out: PrivacyInfo.xcprivacy and the App
+      # Privacy answers say this app collects no analytics or crash data.
+      - name: Write build env
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}"
+            echo "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}"
+            echo "VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY:-}"
+            echo "VITE_API_BASE_URL=https://bonamind.app"
+            echo "VITE_SSE_BASE=https://bonamind.app"
+            echo "VITE_APP_URL=https://bonamind.app"
+            echo "VITE_USE_PUTER=true"
+            echo "VITE_TURNSTILE_SITE_KEY=0x4AAAAAAAEsHm7dsqEhBi3Nr"
+            echo "VITE_APPLE_SIGN_IN=true"
+          } > .env
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build web bundle and sync iOS
+        run: npm run build:ios
+
+      - name: Archive, signed
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc-key.p8"
+          # Apple takes each build number once per version, so a re-run needs
+          # its own.
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/BonaMind.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MARKETING_VERSION="$(node -p "require('./package.json').version")" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+
+      - name: Check what was signed
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/BonaMind.xcarchive/Products/Applications/App.app"
+          test -d "$APP/PlugIns/BonaMindWidgets.appex" || { echo "::error::The widgets are missing."; exit 1; }
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::The privacy file is missing."; exit 1; }
+          SIGNED=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)
+          case "$SIGNED" in
+            *com.apple.developer.applesignin*) echo "Sign in with Apple is allowed." ;;
+            *) echo "::error::This build can't use Sign in with Apple. Turn it on for com.auramind.app in Apple's Identifiers page."; exit 1 ;;
+          esac
+
+      - name: Send to App Store Connect
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          OPTIONS="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$OPTIONS"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BonaMind.xcarchive" \
+            -exportOptionsPlist "$OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Sent. It shows under TestFlight once Apple finishes processing it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc-key.p8"

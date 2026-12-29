@@ -51,6 +51,9 @@ const CLIENT_ENV: Readonly<Record<string, string | undefined>> = {
   // Windows app only: show Google/Notion sign-in once bonamind://auth/callback
   // is an allowed Supabase redirect. A flag, not a key.
   VITE_DESKTOP_OAUTH: import.meta.env.VITE_DESKTOP_OAUTH,
+  // iPhone app only: show Sign in with Apple. Set by the signed build, the
+  // only one that can carry Apple's permission for it. A flag, not a key.
+  VITE_APPLE_SIGN_IN: import.meta.env.VITE_APPLE_SIGN_IN,
   // Cloudflare Turnstile site key. Public by design — it identifies the
   // widget in the browser. The matching SECRET lives only in Supabase.
   VITE_TURNSTILE_SITE_KEY: import.meta.env.VITE_TURNSTILE_SITE_KEY,

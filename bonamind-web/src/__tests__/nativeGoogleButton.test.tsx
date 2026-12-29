@@ -15,6 +15,7 @@ const app = vi.hoisted(() => ({
 
 vi.mock('../lib/platform', () => ({
   isNativeApp: () => shell.native,
+  isIOSApp: () => shell.native,
   isDesktopApp: () => shell.desktop,
   isAppShell: () => shell.native || shell.desktop,
 }));
