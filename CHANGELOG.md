@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Continue with Google** in the iPhone and Android apps. Google's page opens
+  in the phone's browser sheet and returns to the app signed in
+
 ### Fixed
 
 - **The admin revenue report** showed every figure as zero, because it asked

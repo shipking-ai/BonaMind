@@ -11,9 +11,10 @@ import { isDesktopApp, isNativeApp } from './platform';
  * The trade-off: a reset or sign-up confirmation link has to be opened in the
  * browser that asked for it (CallbackPage says so in plain words otherwise).
  *
- * The phone apps keep the implicit flow. They sign in with a password, no
- * auth link comes back into them, and their own confirmation emails open on
- * the website, which doesn't hold the app's secret.
+ * The phone apps' main client keeps the implicit flow, because the
+ * confirmation emails it sends open on the website, which doesn't hold the
+ * app's secret. Google sign-in there does use the code flow, through a client
+ * of its own: see nativeOAuth.
  */
 export function authClientOptions(): { auth: { flowType: 'pkce' | 'implicit' } } {
   const phoneApp = isNativeApp() && !isDesktopApp();

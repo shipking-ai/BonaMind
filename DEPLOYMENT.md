@@ -94,6 +94,10 @@ window on Ctrl+Alt+Space, drop-to-create (window, Explorer, tray),
 2. In `bonamind-web/.env.desktop`, uncomment `VITE_DESKTOP_OAUTH=true`.
 3. Release a new version. Until then the app shows email + password only.
 
+The phone apps' **Continue with Google** needs step 1 as well (only
+`bonamind://auth/callback`). Without it Google signs the user in on the website
+instead of returning to the app.
+
 ### Updater signing key (one-time)
 
 Installed apps only accept updates signed with the private key that matches

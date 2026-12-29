@@ -9,7 +9,8 @@ import { needsMfaChallenge, listFactors, completeMfaChallenge } from "../../serv
 import { FrostGlass } from "../ui/FrostGlass";
 import { BorderBeam } from "../ui/BorderBeam";
 import { Capacitor } from "../../lib/nativeShim";
-import { isAppShell, isDesktopApp } from "../../lib/platform";
+import { isAppShell, isDesktopApp, isNativeApp as isPhoneApp } from "../../lib/platform";
+import { startNativeGoogleSignIn } from "../../lib/nativeOAuth";
 import { readClientEnv } from "../../lib/env";
 import { hasCompletedOnboarding } from "../../lib/onboardingGate";
 import { PRODUCT_SITE_URL } from "../../lib/branding";
@@ -23,8 +24,10 @@ function desktopOAuthEnabled(): boolean {
 export default function AuthPage() {
   // Phone layout (Android/iOS) vs. any installed app (phones + Windows).
   const isNativeApp = Capacitor.isNativePlatform();
-  // App shells hide OAuth, except the Windows app once desktop OAuth is on.
-  const inAppShell = isAppShell() && !desktopOAuthEnabled();
+  // Notion can't return to an app shell, except Windows once desktop OAuth is
+  // on. Google also works in the phone apps (see lib/nativeOAuth).
+  const showNotion = !isAppShell() || desktopOAuthEnabled();
+  const showGoogle = showNotion || isPhoneApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<"login" | "signup">(
@@ -35,7 +38,9 @@ export default function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // An app's sign-in link that didn't work comes back here as ?error=oauth.
   const [error, setError] = useState<string | null>(null);
+  const oauthFailed = searchParams.get("error") === "oauth";
   // Turnstile. Tokens are single-use and expire, so the widget is reset
   // after every failed attempt — otherwise the retry fails as
   // "captcha_failed" instead of showing the real error.
@@ -203,8 +208,15 @@ export default function AuthPage() {
       return;
     }
 
+    setError(null);
     setLoading(true);
     try {
+      if (isPhoneApp()) {
+        // Resolves when Google's page is showing; NativeRuntime finishes it.
+        await startNativeGoogleSignIn();
+        setLoading(false);
+        return;
+      }
       await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: authCallbackUrl() },
@@ -278,12 +290,11 @@ export default function AuthPage() {
             <FrostGlass blur="xl" opacity={0.08} className="p-6">
             {/* SSO Buttons */}
             {/* SSO buttons — hidden during the 2FA challenge */}
-            {/* App shells hide OAuth: signInWithOAuth opens the system
-                browser and never returns to the app's origin
-                (capacitor://localhost, https://tauri.localhost; no
-                auth-callback deep link yet). Email + password is the app
-                path; Turnstile is disabled there (see TurnstileWidget). */}
-            {!mfaPending && !inAppShell && (
+            {/* App shells only show what can return to them: the website's
+                redirect can't reach the app's origin (capacitor://localhost,
+                https://tauri.localhost). Turnstile is disabled there too
+                (see TurnstileWidget). */}
+            {!mfaPending && showGoogle && (
             <>
             <button
               onClick={handleGoogleSSO}
@@ -298,6 +309,7 @@ export default function AuthPage() {
               </svg>
               Continue with Google
             </button>
+            {showNotion && (
             <button
               onClick={handleNotionSSO}
               disabled={loading}
@@ -309,6 +321,7 @@ export default function AuthPage() {
               </svg>
               Continue with Notion
             </button>
+            )}
 
             {/* Divider */}
             <div className="relative mb-4">
@@ -321,7 +334,7 @@ export default function AuthPage() {
             </div>
             </>
             )}
-            {!mfaPending && inAppShell && (
+            {!mfaPending && !showGoogle && (
               <p className="mb-4 text-center text-[#7A7A96] text-xs">
                 Sign in with your email and password. Google / Notion login
                 isn&apos;t supported in the app yet — use it on bonamind.app in
@@ -330,9 +343,9 @@ export default function AuthPage() {
             )}
 
             {/* Error */}
-            {error && (
+            {(error || oauthFailed) && (
               <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-                {error}
+                {error || "Sign-in didn't finish. Please try again."}
               </div>
             )}
 

@@ -6,6 +6,7 @@ import { initPlayEngagement } from "../../lib/playEngagement";
 import { initDynamicColor } from "../../lib/dynamicColor";
 import { consumeBackPress } from "../../lib/backStack";
 import { setKeepAwake } from "../../lib/bonaDevice";
+import { finishNativeSignIn, isAuthCallback } from "../../lib/nativeOAuth";
 import { migrateLegacyKeysAsync, preferencesStore } from "../../lib/storageMigration/legacyKeys";
 
 /**
@@ -60,6 +61,13 @@ export function NativeRuntime() {
 
     const open = (url: string | null | undefined) => {
       if (!url) return;
+      if (isAuthCallback(url)) {
+        // Google sign-in coming back from the browser (see nativeOAuth).
+        void finishNativeSignIn(url).then((path) => {
+          if (!disposed && path) navigateRef.current(path, { replace: true });
+        });
+        return;
+      }
       const path = parseDeepLink(url);
       if (path && path !== locationRef.current) navigateRef.current(path);
     };

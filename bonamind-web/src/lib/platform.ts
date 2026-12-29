@@ -52,7 +52,8 @@ export function isDesktopApp(): boolean {
  * All three serve the bundle from a fixed app origin, which is why they share
  * rules a website doesn't need: no service worker (it would keep serving the
  * previous release's code), no Turnstile (Cloudflare can't issue tokens to
- * the app origin), and no OAuth (the provider can't redirect back into it).
+ * the app origin), and no website-style OAuth (the provider can't redirect
+ * back into it; the apps finish sign-in through a bonamind:// link instead).
  */
 export function isAppShell(): boolean {
   return isNativeApp() || isDesktopApp();

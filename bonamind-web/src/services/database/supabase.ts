@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type SupabaseClientOptions } from '@supabase/supabase-js';
 import { authClientOptions } from '../../lib/authFlow';
 import { purgeSupabaseCache } from '../../lib/authCachePurge';
 
@@ -54,6 +54,18 @@ export const supabase: SupabaseClient | null = (() => {
         return null;
     }
 })();
+
+/**
+ * A second client for the same project, for a flow that must not share the
+ * main client's session or settings (see lib/nativeOAuth). Everything else
+ * uses `supabase`.
+ */
+export function createSupabaseClient(options: SupabaseClientOptions<'public'>): SupabaseClient {
+    if (!isValidSupabaseUrl(supabaseUrl) || !supabaseAnonKey) {
+        throw new Error('Authentication is not configured. Missing Supabase credentials.');
+    }
+    return createClient(supabaseUrl, supabaseAnonKey, options);
+}
 
 /** True when both Supabase env vars were present at startup. */
 export const isSupabaseConfigured = supabase !== null;
