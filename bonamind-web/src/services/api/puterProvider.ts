@@ -1,3 +1,4 @@
+import { requireAiConsent } from '../../lib/aiConsent';
 import { readClientEnv } from '../../lib/env';
 /**
  * puterProvider — Puter.js as a free, user-pays fallback AI provider.
@@ -117,6 +118,7 @@ export async function puterChat(opts: {
     );
   }
 
+  await requireAiConsent();
   const puter = await loadPuterModule();
 
   // Pre-flight auth check. We can NOT auto-prompt here: Puter's auth popup

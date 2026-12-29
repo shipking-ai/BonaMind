@@ -808,6 +808,32 @@ a.ios-row:active {
   padding: 4px 0 16px;
 }
 
+/* ── Permission to use AI ──────────────────────────────────────────── */
+
+.ios-consent {
+  display: grid;
+  gap: 12px;
+  padding: 4px 20px 8px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.ios-consent ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.ios-consent a {
+  color: var(--ios-tint);
+}
+
+.ios-consent .ios-button-filled {
+  margin-top: 4px;
+}
+
 .ios-check {
   flex-shrink: 0;
   width: 20px;

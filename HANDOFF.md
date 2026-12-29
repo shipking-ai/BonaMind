@@ -160,8 +160,7 @@ value:
     config; until then `pushService` reports it unavailable.
   - Next: Apple Developer Program, then run the **iOS TestFlight** workflow
     (written, never run). `store/ios/APP_STORE_CONNECT.md` has the setup steps
-    and what Apple would still reject; the biggest gap is asking permission
-    before study data goes to an AI company.
+    and what Apple would still reject.
 - **Personal FSRS-6 tuning runs on the server.** The scheduler uses the
   official `ts-fsrs` (FSRS-6, long-term mode, whole-day intervals) and
   applies a personal vector only when it is 21 FSRS-6 numbers.
