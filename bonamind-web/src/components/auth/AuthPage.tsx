@@ -11,6 +11,7 @@ import { BorderBeam } from "../ui/BorderBeam";
 import { Capacitor } from "../../lib/nativeShim";
 import { isAppShell, isDesktopApp, isNativeApp as isPhoneApp } from "../../lib/platform";
 import { startNativeGoogleSignIn } from "../../lib/nativeOAuth";
+import { appleSignInEnabled, signInWithApple } from "../../lib/appleSignIn";
 import { readClientEnv } from "../../lib/env";
 import { hasCompletedOnboarding } from "../../lib/onboardingGate";
 import { PRODUCT_SITE_URL } from "../../lib/branding";
@@ -28,6 +29,7 @@ export default function AuthPage() {
   // on. Google also works in the phone apps (see lib/nativeOAuth).
   const showNotion = !isAppShell() || desktopOAuthEnabled();
   const showGoogle = showNotion || isPhoneApp();
+  const showApple = appleSignInEnabled();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<"login" | "signup">(
@@ -230,6 +232,19 @@ export default function AuthPage() {
     }
   };
 
+  const handleAppleSSO = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const next = await signInWithApple();
+      setLoading(false);
+      if (next) navigate(next, { replace: true });
+    } catch (err: any) {
+      setError(err.message || "Apple sign-in failed");
+      setLoading(false);
+    }
+  };
+
   return (
     <div className={`${isNativeApp ? "android-auth-page" : ""} min-h-screen bg-[#0A0A0F] flex flex-col`}>
       <div className="px-6 py-4">
@@ -296,6 +311,18 @@ export default function AuthPage() {
                 (see TurnstileWidget). */}
             {!mfaPending && showGoogle && (
             <>
+            {showApple && (
+            <button
+              onClick={handleAppleSSO}
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white rounded-lg text-black text-sm font-medium hover:bg-gray-100 transition-all mb-3 disabled:opacity-50"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.05 12.54c-.03-2.6 2.12-3.85 2.22-3.91-1.21-1.77-3.09-2.01-3.76-2.04-1.6-.16-3.12.94-3.94.94-.81 0-2.06-.92-3.39-.89-1.74.03-3.35 1.01-4.25 2.57-1.81 3.14-.46 7.8 1.3 10.35.86 1.25 1.89 2.65 3.24 2.6 1.3-.05 1.79-.84 3.36-.84 1.57 0 2.01.84 3.39.81 1.4-.02 2.28-1.27 3.14-2.53.99-1.45 1.4-2.85 1.42-2.93-.03-.01-2.72-1.04-2.73-4.13zM14.47 4.9c.72-.87 1.2-2.08 1.07-3.28-1.03.04-2.28.69-3.02 1.55-.66.77-1.24 2-1.09 3.18 1.15.09 2.33-.59 3.04-1.45z" />
+              </svg>
+              Continue with Apple
+            </button>
+            )}
             <button
               onClick={handleGoogleSSO}
               disabled={loading}

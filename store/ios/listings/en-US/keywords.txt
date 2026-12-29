@@ -1,0 +1,1 @@
+study,memory,quiz,exam,learn,spaced repetition,notes,revision,anatomy,language,review,medical

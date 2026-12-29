@@ -114,8 +114,10 @@ jobs:
       - name: Launch in an iPhone simulator and screenshot
         run: |
           set -euo pipefail
+          # The largest iPhone first: its screenshots are the size the App
+          # Store asks for.
           DEVICE=$(xcrun simctl list devices available -j \
-            | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const all=Object.entries(d).filter(([r])=>r.includes('iOS')).flatMap(([,v])=>v);const p=all.find(x=>/^iPhone \d+ Pro( Max)?$/.test(x.name))||all.find(x=>/^iPhone \d+( Pro)?$/.test(x.name))||all.find(x=>x.name.startsWith('iPhone'));console.log(p.udid)")
+            | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const all=Object.entries(d).filter(([r])=>r.includes('iOS')).flatMap(([,v])=>v);const p=all.find(x=>/^iPhone \d+ Pro Max$/.test(x.name))||all.find(x=>/^iPhone \d+ Pro$/.test(x.name))||all.find(x=>/^iPhone \d+( Pro)?$/.test(x.name))||all.find(x=>x.name.startsWith('iPhone'));console.log(p.udid)")
           echo "Simulator: $DEVICE"
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
