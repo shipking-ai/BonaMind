@@ -15,8 +15,10 @@ function watchAi(page: Page): string[] {
   return sent;
 }
 
+const messageBox = (page: Page) => page.getByPlaceholder(/ask prof\. linnea|ask in the margin/i).first();
+
 async function askLinnea(page: Page, question: string) {
-  const box = page.getByPlaceholder(/ask prof\. linnea|ask in the margin/i).first();
+  const box = messageBox(page);
   await expect(box).toBeVisible({ timeout: 40_000 });
   await box.fill(question);
   await box.press('Enter');
@@ -29,9 +31,12 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
     await mockWorkspace(page.context(), { platform: 'ios' });
     await page.setViewportSize({ width, height });
     const sent = watchAi(page);
-    await page.goto('/dashboard/aura', { waitUntil: 'domcontentloaded' });
-    const type = page.getByRole('button', { name: /keyboard|type/i }).first();
-    if (await type.isVisible({ timeout: 20_000 }).catch(() => false)) await type.click();
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Linnea', exact: true }).click({ timeout: 40_000 });
+    // Chat can open on voice, where the keyboard is one tap away.
+    const type = page.getByRole('button', { name: 'Type instead' });
+    await expect(type.or(messageBox(page)).first()).toBeVisible({ timeout: 40_000 });
+    if (await type.isVisible()) await type.click();
     await askLinnea(page, 'Why is the sky blue?');
 
     await expect(sheet(page)).toBeVisible({ timeout: 20_000 });

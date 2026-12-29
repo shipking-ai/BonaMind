@@ -16,13 +16,13 @@ export default function IOSAiConsent() {
     <IOSSheet open={asking} title="Allow AI Features?" closeLabel="Not Now" onClose={() => recordAiConsent(false)}>
       <div className="ios-consent">
         <p>
-          Prof. Linnea, card and quiz making, dictation of recordings and AI voices are run by other companies. To use
-          them, BonaMind sends those companies:
+          Prof. Linnea, card and quiz making, turning recordings into text, and AI voices are run by other companies. To
+          use them, BonaMind sends those companies:
         </p>
         <ul>
           <li>What you type to Prof. Linnea, and the text of files and links you make cards from</li>
           <li>Recordings you ask BonaMind to turn into text</li>
-          <li>The cards you’re studying, and which ones you find hard</li>
+          <li>The cards you’re studying, and how well you know them</li>
         </ul>
         <p>
           It goes to <strong>Groq</strong>, or if Groq is unavailable to <strong>Cerebras</strong>,{' '}

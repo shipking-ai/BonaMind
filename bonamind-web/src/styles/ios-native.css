@@ -810,6 +810,12 @@ a.ios-row:active {
 
 /* ── Permission to use AI ──────────────────────────────────────────── */
 
+/* Solid, because it can open over the cream notebook, which shows through
+   glass and makes the text hard to read. */
+.ios-sheet:has(.ios-consent) {
+  background: #1c1c1e;
+}
+
 .ios-consent {
   display: grid;
   gap: 12px;
