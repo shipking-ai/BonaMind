@@ -21,6 +21,8 @@ export interface MockWorkspaceOptions {
   platform?: MockPlatform;
   /** `setup`: has not finished onboarding. `tours`: has, but not seen the tours. */
   firstRun?: 'setup' | 'tours';
+  /** Put these words on every card, to test how a card shows them. */
+  card?: { front: string; back: string };
 }
 
 const USER_ID = '00000000-0000-4000-8000-0000000000f1';
@@ -229,6 +231,7 @@ function filterRows(rows: unknown[], params: URLSearchParams): unknown[] {
 export async function mockWorkspace(context: BrowserContext, options: MockWorkspaceOptions = {}) {
   const { signedIn = true, subscription = 'active', role = 'user', platform = 'web', firstRun } = options;
   const { user, tables, rpcs } = buildRows(role, firstRun !== 'setup');
+  if (options.card) tables.cards = tables.cards.map((row) => ({ ...(row as object), ...options.card }));
 
   // Not a real token: it is only decoded in the browser, never sent anywhere
   // (every request that would carry it is answered below).

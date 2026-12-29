@@ -101,15 +101,7 @@ export function Flashcard({
             </div>
           </div>
 
-          {/* Content area with ruled lines */}
-          <div
-            className="relative mt-4"
-            aria-live="polite"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(transparent, transparent 31px, #E8E3CC 31px, #E8E3CC 32px)",
-            }}
-          >
+          <div className="relative mt-4" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
               {!isFlipped ? (
                 <motion.div
@@ -121,18 +113,17 @@ export function Flashcard({
                   className="px-1"
                 >
                   <div
-                    className={`text-[#1A1828] font-medium text-center ${
-                      compact ? "text-xl" : "text-2xl"
+                    className={`ruled-area flex items-center justify-center ${
+                      compact ? "min-h-[96px]" : "min-h-[128px]"
                     }`}
-                    style={{
-                      lineHeight: "32px",
-                      minHeight: compact ? "96px" : "128px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
                   >
-                    {card.front}
+                    <div
+                      className={`ruled-text text-[#1A1828] font-medium text-center !leading-[32px] ${
+                        compact ? "text-xl" : "text-2xl"
+                      }`}
+                    >
+                      {card.front}
+                    </div>
                   </div>
                   {!compact && (
                     <div className="mt-2 flex flex-col items-center gap-0.5 text-[#B8B09A]">
@@ -156,8 +147,10 @@ export function Flashcard({
                   <div className="mt-2 text-[10px] uppercase tracking-widest text-[#8A8570]">
                     Answer
                   </div>
-                  <div className="mt-1 text-base font-medium text-[#1A1828] leading-snug">
-                    {card.back}
+                  <div className="ruled-area mt-1">
+                    <div className="ruled-text [--rule-at:26px] text-base font-medium text-[#1A1828] !leading-[32px]">
+                      {card.back}
+                    </div>
                   </div>
                   {card.explanation && (
                     <div className="mt-3 text-xs text-[#6B6550] leading-relaxed">

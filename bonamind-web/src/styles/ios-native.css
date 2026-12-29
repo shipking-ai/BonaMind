@@ -1278,13 +1278,6 @@ a.ios-row:active {
   padding: 28px 24px 28px 52px;
   color: #1a1828;
   background:
-    repeating-linear-gradient(
-        transparent,
-        transparent 31px,
-        rgba(150, 135, 90, 0.26) 31px,
-        rgba(150, 135, 90, 0.26) 32px
-      )
-      0 70px / 100% 100% no-repeat,
     radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.6), transparent 30%),
     linear-gradient(180deg, #fefce8 0%, #f7ecc8 100%);
   border: 1px solid rgba(120, 91, 45, 0.22);
@@ -1325,7 +1318,7 @@ a.ios-row:active {
   overflow-wrap: anywhere;
 }
 
-.ios-card-face.is-front .ios-card-text > * {
+.ios-card-glass.is-front .ios-card-text > * {
   margin-block: auto;
 }
 
@@ -1342,13 +1335,30 @@ a.ios-row:active {
   overflow-wrap: anywhere;
 }
 
-.ios-card-paper-question {
+/* The lined part of the paper runs to the card's edges, so it takes back the
+   card's padding and gives it to the words instead. */
+.ios-card-paper .ios-card-text {
   flex: 1;
   display: flex;
   flex-direction: column;
+  margin: 10px -24px -28px -52px;
+}
+
+.ios-card-paper .ruled-area {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 28px 52px;
+}
+
+.ios-card-paper-question .ruled-area {
+  justify-content: center;
+}
+
+.ios-card-paper-question {
+  --rule-at: 29px;
   text-align: center;
   font-size: 26px;
-  line-height: 32px;
   font-weight: 600;
   letter-spacing: -0.2px;
 }
@@ -1370,9 +1380,7 @@ a.ios-row:active {
 }
 
 .ios-card-paper-answer {
-  margin-top: 6px;
   font-size: 22px;
-  line-height: 30px;
   font-weight: 600;
 }
 
