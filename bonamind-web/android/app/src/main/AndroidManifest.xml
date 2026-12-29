@@ -77,6 +77,16 @@
                 <data android:scheme="auramind" android:host="app" />
             </intent-filter>
 
+            <!-- Google sign-in returning from the browser (lib/nativeOAuth).
+                 A filter of its own: Android mixes every scheme, host and
+                 path inside one filter. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bonamind" android:host="auth" android:path="/callback" />
+            </intent-filter>
+
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />

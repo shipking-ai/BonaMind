@@ -94,7 +94,9 @@ describe('plan display source', () => {
     // user_metadata. Writing the plan there is how a stale or forged label
     // got persisted in the first place.
     const app = read('App.tsx');
-    const write = app.slice(app.indexOf('auth.updateUser({'), app.indexOf('if (error) throw error;'));
+    const start = app.indexOf('auth.updateUser({', app.indexOf('const updateUserProfile = '));
+    const write = app.slice(start, app.indexOf('if (error) throw error;', start));
+    expect(write).toContain('full_name:');
     expect(write).not.toMatch(/\bplan:/);
   });
 

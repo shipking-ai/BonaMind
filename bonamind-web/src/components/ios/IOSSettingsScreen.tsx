@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { useDashboardWorkspace } from "../../contexts/DashboardWorkspaceContext";
 import { useAppPreference } from "../../lib/appPreferences";
 import { useVoiceOptions } from "../../hooks/useVoiceOptions";
+import IOSAccountPhoto from "./IOSAccountPhoto";
 import {
   DEFAULT_VOICE,
   VOICE_PREF_KEY,
@@ -112,7 +113,9 @@ export function IOSSettingsScreen() {
                   flexShrink: 0,
                 }}
               >
-                {(user?.name || "A").trim()[0]?.toUpperCase()}
+                <IOSAccountPhoto src={user?.avatar}>
+                  {(user?.name || "A").trim()[0]?.toUpperCase()}
+                </IOSAccountPhoto>
               </span>
             }
             title={user?.name || "Your account"}

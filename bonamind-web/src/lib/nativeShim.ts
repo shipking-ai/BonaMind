@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { APP_VERSION } from './env';
 import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Clipboard } from '@capacitor/clipboard';
 import { Device } from '@capacitor/device';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -25,6 +26,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 export { Capacitor };
 export {
   App,
+  Browser,
   Clipboard,
   Device,
   Directory,

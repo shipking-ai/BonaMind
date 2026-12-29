@@ -64,6 +64,7 @@ import { useReminderSync } from "./hooks/useReminderSync";
 import { useWindowFocusRefresh } from "./hooks/useWindowFocusRefresh";
 import { useSparkSync } from "./hooks/useSparkSync";
 import { useDesktopIntegration } from "./desktop/useDesktopIntegration";
+import { avatarBackfill, avatarFrom, avatarUpdate } from "./lib/avatar";
 import { isDesktopApp } from "./lib/platform";
 import { useShareTarget } from "./hooks/useShareTarget";
 import QuizGenerationNotifier from "./components/notifications/QuizGenerationNotifier";
@@ -460,7 +461,7 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
         id: authUser.id,
         name: metadata.full_name || authUser.email?.split("@")[0] || "User",
         email: authUser.email || "",
-        avatar: metadata.avatar_url,
+        avatar: avatarFrom(metadata),
         // Plan: app_metadata ONLY, for the same reason as the role above.
         // user_metadata.plan is self-set and never shown.
         plan: resolvePlan(authUser),
@@ -518,6 +519,8 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
           if (!freshError && freshUser?.user) {
             profile = mapAuthUserToProfile(freshUser.user);
             setUser(profile);
+            const keepAvatar = avatarBackfill(freshUser.user.user_metadata);
+            if (keepAvatar) void requireSupabase().auth.updateUser({ data: keepAvatar }).catch(() => {});
           } else if (freshError) {
             console.warn("Fresh user refresh failed, keeping cached session:", freshError.message);
           }
@@ -692,7 +695,8 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
       const { data, error } = await requireSupabase().auth.updateUser({
         data: {
           full_name: nextProfile.name,
-          avatar_url: nextProfile.avatar,
+          // Only when it changes: see lib/avatar for why it has two keys.
+          ...("avatar" in updates ? avatarUpdate(updates.avatar) : {}),
           // plan is NOT written: it is derived from app_metadata by
           // resolvePlan, and a copy here would only be a stale label.
           role: nextProfile.role,

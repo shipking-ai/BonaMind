@@ -1,5 +1,6 @@
 import { supabase } from '../database/supabase';
 import { UserProfile, UserRole } from '../../types';
+import { avatarFrom } from '../../lib/avatar';
 import { toIsoOrNull } from '../../lib/timestamps';
 import { resolvePlan } from '../../lib/subscriptionPlan';
 
@@ -99,7 +100,7 @@ export const userService = {
         plan: resolvePlan(user),
         streak: newProfile.streak,
         joinedDate: newProfile.joined_date,
-        avatar: user.user_metadata?.avatar_url || undefined,
+        avatar: avatarFrom(user.user_metadata),
         role: newProfile.role,
         isEmailVerified: newProfile.isEmailVerified,
         isPhoneVerified: newProfile.isPhoneVerified,
@@ -123,7 +124,7 @@ export const userService = {
       // `auth.updateUser()`. Surfacing it here keeps the Settings page in
       // sync with the top-right avatar on every platform — and lets an
       // avatar uploaded on mobile appear on desktop.
-      avatar: user.user_metadata?.avatar_url || undefined,
+      avatar: avatarFrom(user.user_metadata),
       role: profile.role,
       isEmailVerified: profile.isEmailVerified,
       isPhoneVerified: profile.isPhoneVerified,
