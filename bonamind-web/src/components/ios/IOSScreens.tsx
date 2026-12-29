@@ -35,6 +35,7 @@ import {
   deckGradient,
 } from "./IOSPrimitives";
 import { iosSuccess, iosTap, iosWarning } from "./iosHaptics";
+import IOSAccountPhoto from "./IOSAccountPhoto";
 
 // ── Derived numbers ──────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ function DeckTile({ deck }: { deck: Deck }) {
   );
 }
 
-function Avatar({ name, onClick }: { name: string; onClick: () => void }) {
+function Avatar({ name, src, onClick }: { name: string; src?: string; onClick: () => void }) {
   const initials = name
     .split(/\s+/)
     .map((part) => part[0])
@@ -120,9 +121,10 @@ function Avatar({ name, onClick }: { name: string; onClick: () => void }) {
         fontWeight: 600,
         background: "linear-gradient(135deg, #8b5cf6, #22d3ee)",
         marginRight: 8,
+        padding: 0,
       }}
     >
-      {initials || "A"}
+      <IOSAccountPhoto src={src}>{initials || "A"}</IOSAccountPhoto>
     </button>
   );
 }
@@ -170,7 +172,11 @@ export function IOSToday() {
         title="Today"
         eyebrow={dateLabel}
         trailing={
-          <Avatar name={user?.name || "BonaMind"} onClick={() => navigate("/dashboard/settings")} />
+          <Avatar
+            name={user?.name || "BonaMind"}
+            src={user?.avatar}
+            onClick={() => navigate("/dashboard/settings")}
+          />
         }
       />
 

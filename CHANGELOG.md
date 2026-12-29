@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Your profile picture** now shows on the iPhone app's Today and Settings
+  screens, which only drew initials. A picture you uploaded is also kept when
+  you sign in with Google, instead of being replaced by Google's photo
 - **The admin revenue report** showed every figure as zero, because it asked
   Stripe for more subscriptions at once than Stripe allows. It now reads them
   all, and says so when Stripe can't be reached

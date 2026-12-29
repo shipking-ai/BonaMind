@@ -464,7 +464,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action?: str
         name: u.user_metadata?.full_name || u.email?.split('@')[0],
         isAdmin: isAdminUser(u),
         role: adminDisplayRole(u),
-        avatar: u.user_metadata?.avatar_url,
+        avatar: u.user_metadata?.custom_avatar_url || u.user_metadata?.avatar_url,
         lastSignIn: u.last_sign_in_at,
         created: u.created_at,
         plan: adminDisplayPlan(u)
