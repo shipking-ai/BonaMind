@@ -40,6 +40,7 @@ const EXPECTED: Record<string, ('android' | 'ios')[]> = {
   BonaLiveUpdate: ['android'],
   BonaListen: ['android', 'ios'],
   BonaLiveActivity: ['ios'],
+  BonaAppleSignIn: ['ios'],
   BiometricAuth: ['android'],
   ShareTarget: ['android'],
 };

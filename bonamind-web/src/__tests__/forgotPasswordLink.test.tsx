@@ -15,6 +15,7 @@ vi.mock('../lib/platform', () => ({
   isAppShell: () => shell.app,
   isDesktopApp: () => false,
   isNativeApp: () => shell.app,
+  isIOSApp: () => false,
 }));
 vi.mock('../lib/nativeShim', () => ({
   Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' },
