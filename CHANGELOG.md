@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-29
+
 ### Added
 
 - **Continue with Google** in the iPhone and Android apps. Google's page opens
   in the phone's browser sheet and returns to the app signed in
+- **Continue with Google and Notion** in the Windows app. The page opens in your
+  browser and returns to the app signed in
 - **App Store preparation for the iPhone app**: Sign in with Apple (hidden until
   the signed build turns it on), Apple's privacy file, a manual workflow that
   signs the app and sends it to TestFlight, and the store page's text and answers
