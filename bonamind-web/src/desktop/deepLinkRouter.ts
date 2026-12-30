@@ -5,13 +5,27 @@
  */
 import { APP_SCHEME, parseDeepLink } from '../lib/deepLinks';
 import { LEGACY_SCHEME } from '../lib/legacyNames';
+import { hasCompletedOnboarding } from '../lib/onboardingGate';
 
 const isAuthCallback = (url: string) =>
   url.startsWith(`${APP_SCHEME}://auth/callback`) || url.startsWith(`${LEGACY_SCHEME}://auth/callback`);
 
+/** What signing in with a code gives back (Supabase's exchangeCodeForSession). */
+interface CodeExchange {
+  data?: { user?: { user_metadata?: Record<string, unknown> } | null };
+  error: unknown;
+}
+
+/**
+ * The last sign-in code used. With the app already open, Windows delivers a
+ * link twice (the deep-link and single-instance plugins both forward it). A
+ * code works once, so the second copy would fail and undo the sign-in.
+ */
+let lastCode = '';
+
 export async function routeDeepLink(
   url: string,
-  deps: { navigate: (path: string) => void; exchangeCode: (code: string) => Promise<{ error: unknown }> },
+  deps: { navigate: (path: string) => void; exchangeCode: (code: string) => Promise<CodeExchange> },
 ): Promise<'navigated' | 'signed-in' | 'sign-in-failed' | 'ignored'> {
   if (isAuthCallback(url)) {
     const params = new URL(url).searchParams;
@@ -20,12 +34,14 @@ export async function routeDeepLink(
       deps.navigate('/auth?error=oauth');
       return 'sign-in-failed';
     }
-    const { error } = await deps.exchangeCode(code);
+    if (code === lastCode) return 'ignored';
+    lastCode = code;
+    const { data, error } = await deps.exchangeCode(code);
     if (error) {
       deps.navigate('/auth?error=oauth');
       return 'sign-in-failed';
     }
-    deps.navigate('/dashboard');
+    deps.navigate(hasCompletedOnboarding(data?.user?.user_metadata) ? '/dashboard' : '/onboarding');
     return 'signed-in';
   }
   const path = parseDeepLink(url);

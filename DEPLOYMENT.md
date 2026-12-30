@@ -91,8 +91,8 @@ window on Ctrl+Alt+Space, drop-to-create (window, Explorer, tray),
 1. Supabase → Authentication → URL Configuration → Redirect URLs: add
    `bonamind://auth/callback` (keep the older `auramind://auth/callback` entry too: <!-- legacy-name: ok -->
    Windows installs from before the rename still send it).
-2. In `bonamind-web/.env.desktop`, uncomment `VITE_DESKTOP_OAUTH=true`.
-3. Release a new version. Until then the app shows email + password only.
+2. `VITE_DESKTOP_OAUTH=true` in `bonamind-web/.env.desktop` shows the buttons (on
+   since 2.4.0). Remove it to go back to email + password only.
 
 The phone apps' **Continue with Google** needs step 1 as well (only
 `bonamind://auth/callback`). Without it Google signs the user in on the website

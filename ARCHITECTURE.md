@@ -263,7 +263,7 @@ at 600dp and up.
   | Concern | Where |
   |---|---|
   | Outside links → the user's browser | `stays_in_app()` in `src-tauri/src/guard.rs` (navigations, e.g. checkout); `lib/desktopLinks.ts` (`window.open`, `target=_blank`) |
-  | No service worker or Turnstile; OAuth only behind `VITE_DESKTOP_OAUTH` | `isAppShell()` in `lib/platform.ts`, shared with the phone apps; the Windows exception is in `components/auth/AuthPage.tsx`, and the phone apps' Google sign-in is `lib/nativeOAuth.ts` |
+  | No service worker or Turnstile; OAuth behind `VITE_DESKTOP_OAUTH` (on since 2.4.0) | `isAppShell()` in `lib/platform.ts`, shared with the phone apps; the Windows exception is in `components/auth/AuthPage.tsx`, and the phone apps' Google sign-in is `lib/nativeOAuth.ts` |
   | Subscription re-check after checkout | `hooks/useWindowFocusRefresh.ts` |
   | Signed auto-updates | updater plugin + `lib/desktopUpdater.ts`, `components/desktop/DesktopUpdateBanner.tsx`, About page |
   | API access | `https://tauri.localhost` in `CORS_ORIGINS` (`api/_middleware.ts`) |
