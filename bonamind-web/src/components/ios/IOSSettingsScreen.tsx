@@ -44,6 +44,12 @@ import {
   IOSSwitch,
 } from "./IOSPrimitives";
 import { iosTap } from "./iosHaptics";
+import {
+  AI_CONSENT_KEY,
+  recordAiConsent,
+  requireAiConsent,
+  type AiConsent,
+} from "../../lib/aiConsent";
 import { useSchoologyAvailable } from "../../hooks/useSchoologyAvailable";
 import { IOS_CARD_STYLE_KEY, type IOSCardStyle } from "./IOSStudySession";
 
@@ -81,6 +87,7 @@ export function IOSSettingsScreen() {
   const [dueReminder, setDueReminder] = useAppPreference("bonamind_dueReminder", true);
   const [streakReminder, setStreakReminder] = useAppPreference("bonamind_streakReminder", true);
   const [reduceMotion, setReduceMotion] = useAppPreference("bonamind_reduceMotion", false);
+  const [aiConsent] = useAppPreference<AiConsent | null>(AI_CONSENT_KEY, null);
   const voiceOptions = useVoiceOptions(voice);
   const [cardStyle, setCardStyle] = useAppPreference<IOSCardStyle>(IOS_CARD_STYLE_KEY, "paper");
   const [sheet, setSheet] = useState<"voice" | "time" | "card" | null>(null);
@@ -223,6 +230,27 @@ export function IOSSettingsScreen() {
               label="Streak protection"
               checked={Boolean(streakReminder)}
               onChange={setStreakReminder}
+            />
+          }
+        />
+      </IOSSection>
+
+      <IOSSection
+        caption="AI Features"
+        footer="Prof. Linnea, card and quiz making, and AI voices send your study data to AI companies. Turn this off to stop."
+      >
+        <IOSRow
+          leading={<IOSIconTile icon={Sparkles} color="var(--ios-tint-fill)" />}
+          title="Allow AI Features"
+          trailing={
+            <IOSSwitch
+              label="Allow AI Features"
+              checked={aiConsent === "allowed"}
+              onChange={(on) => {
+                // Turning it on shows what is sent, and to whom, first.
+                if (on) void requireAiConsent().catch(() => undefined);
+                else recordAiConsent(false);
+              }}
             />
           }
         />

@@ -8,10 +8,11 @@ limits. Rules were read on Apple's site on 2026-12-29.
 
 Apple would probably reject the app until these are done.
 
-- [ ] **Ask before sending anything to an AI company.** Guideline 5.1.2(i)
-      wants a clear notice and explicit permission before personal data goes to
-      third-party AI. The privacy policy names the companies, but the app never
-      asks. This is the biggest gap.
+- [x] **Ask before sending anything to an AI company** (guideline 5.1.2(i)).
+      The app asks the first time an AI feature is used, and Settings can turn
+      it off. A new function that contacts an AI company must await
+      `requireAiConsent()` (`src/lib/aiConsent.ts`), and a new company must be
+      named in `IOSAiConsent.tsx` and in the privacy policy.
 - [ ] **Decide how the iPhone app sells subscriptions.** See Payments below.
 - [ ] **Revoke Apple's token when an account is deleted.** Apple asks this of
       apps with Sign in with Apple. It needs a Sign in with Apple key on the

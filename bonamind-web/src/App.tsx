@@ -52,6 +52,7 @@ import HmrRefreshNotice from "./components/shared/HmrRefreshNotice";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import PuterQuotaBanner from "./components/shared/PuterQuotaBanner";
 import CookieConsentBanner from "./components/shared/CookieConsentBanner";
+import { clearAiConsent } from "./lib/aiConsent";
 import { DesktopUpdateBanner } from "./components/desktop/DesktopUpdateBanner";
 import { DropOverlay } from "./components/shared/DropOverlay";
 import { DesktopChrome } from "./desktop/DesktopChrome";
@@ -65,7 +66,7 @@ import { useWindowFocusRefresh } from "./hooks/useWindowFocusRefresh";
 import { useSparkSync } from "./hooks/useSparkSync";
 import { useDesktopIntegration } from "./desktop/useDesktopIntegration";
 import { avatarBackfill, avatarFrom, avatarUpdate } from "./lib/avatar";
-import { isDesktopApp } from "./lib/platform";
+import { isDesktopApp, isIOSApp } from "./lib/platform";
 import { useShareTarget } from "./hooks/useShareTarget";
 import QuizGenerationNotifier from "./components/notifications/QuizGenerationNotifier";
 import { Toaster, toast } from "./components/ui/sonner";
@@ -127,6 +128,7 @@ const AdminAppCheckRoute = React.lazy(() => import("./pages/admin/AdminAppCheckP
 const BonaLandingPage = React.lazy(() => import("./components/landing/ModernLandingPage"));
 const AndroidWelcomeScreen = React.lazy(() => import("./components/native/AndroidWelcomeScreen"));
 const IOSWelcomeScreen = React.lazy(() => import("./components/ios/IOSWelcomeScreen"));
+const IOSAiConsent = React.lazy(() => import("./components/ios/IOSAiConsent"));
 const AndroidVisualPreview = React.lazy(() => import("./components/native/AndroidVisualPreview"));
 const WindowsVisualPreview = React.lazy(() => import("./components/windows/WindowsVisualPreview"));
 const IOSVisualPreview = React.lazy(() => import("./components/ios/IOSVisualPreview"));
@@ -362,6 +364,7 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
     setCards([]);
     setActiveDeckId(null);
     setSubscriptionStatus("none");
+    clearAiConsent();
     analyticsService.reset().catch(() => {});
   }, []);
 
@@ -930,6 +933,12 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
       {/* Ambient chrome like the boot loader: excluded from the deterministic
           visual-contract harness (/__e2e/*) so baselines don't include it. */}
       {!isVisualHarness && !isQuickReviewWindow && <CookieConsentBanner />}
+      {/* Asks before study data goes to an AI company. iPhone app only. */}
+      {isIOSApp() && (
+        <Suspense fallback={null}>
+          <IOSAiConsent />
+        </Suspense>
+      )}
       {/* Renders nothing outside the Windows app. */}
       {!isVisualHarness && !isQuickReviewWindow && <DesktopUpdateBanner />}
       {/* Drag a file anywhere to make a course (signed in only). */}

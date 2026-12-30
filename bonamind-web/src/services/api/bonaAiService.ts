@@ -1,6 +1,7 @@
 // Linnea AI Service
 // AI provider service with Groq and local inference
 
+import { requireAiConsent } from '../../lib/aiConsent';
 import { logger } from '../../lib/logger';
 import { localInference } from './localInferenceService';
 import { GroqUnavailableError } from './groqClient';
@@ -267,6 +268,8 @@ export class BonaAiClient {
       }
     }
 
+    await requireAiConsent();
+
     logger.debug('API Debug Info:', {
       baseUrl: this.baseUrl,
       model: this.defaultModel,
@@ -515,6 +518,7 @@ export class BonaAiClient {
       signal,
     } = options;
 
+    if (!this.useLocalAI) await requireAiConsent();
     const token = await this.getAuthToken();
     const proxyMode = !this.useLocalAI && !!token;
     const endpoint = this.useLocalAI
