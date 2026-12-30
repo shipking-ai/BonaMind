@@ -29,9 +29,8 @@ import { useCurrentUserId } from "../../hooks/useCurrentUserId";
 import { useMoodForProfLinnea } from "../../hooks/useMoodForProfLinnea";
 import { useStudyStats } from "../../hooks/useStudyStats";
 import { usesLocalAI } from "../../lib/aiProvider";
-import { useMicVolume } from "../../hooks/useMicVolume";
+import { useChatDictation } from "../../hooks/useChatDictation";
 import { useTTS } from "../../hooks/useTTS";
-import useSpeechRecognition from "../../hooks/useSpeechRecognition";
 import { dbService } from "../../services/database/dbService";
 import {
   getStoredPersonality,
@@ -308,15 +307,13 @@ export default function AIChatPage() {
         .sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null
     );
   }, [allSessions]);
-  // Mic + mood for Prof. Linnea — mic starts/stops on user click so we never
+  // Mic + mood for Prof. Linnea: the mic starts/stops on user click so we never
   // surprise the user with a permission prompt. Mood is a pure derivation
   // and accepts whatever streak/lastStudyAt data is available today.
-  const mic = useMicVolume();
-  // Web Speech API transcription into the input. The single mic toggle
-  // below coordinates BOTH: stopping always drains the final transcript
-  // into the textarea before resetting the recognition state, so we
-  // never lose the user's last utterance (per design review A).
-  const sr = useSpeechRecognition();
+  const addDictated = useCallback((spoken: string) => {
+    setInput((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken));
+  }, []);
+  const sr = useChatDictation(addDictated);
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
   const [showOverflow, setShowOverflow] = useState(false);
   const tts = useTTS();
@@ -397,30 +394,6 @@ export default function AIChatPage() {
     setAttachments([]);
     requestAnimationFrame(() => textareaRef.current?.focus());
   }, [chat, input, attachments]);
-
-  /**
-   * Mic toggle. Coordinates useMicVolume (audioLevel → ProfLinnea orbit)
-   * with useSpeechRecognition (final transcript → textarea). Stop order
-   * is fixed: stopListening FIRST so we capture the final transcript,
-   * THEN close the mic hardware so iOS Safari doesn't fight us for it.
-   */
-  const toggleMic = useCallback(() => {
-    if (mic.isActive || sr.isListening) {
-      sr.stopListening();
-      // Drain the transcript. If a final result landed in the
-      // millisecond before stop, we don't want it stranded.
-      const drained = sr.transcript.trim();
-      if (drained) setInput((prev) => (prev ? `${prev} ${drained}` : drained));
-      sr.resetTranscript();
-      mic.stop();
-    } else {
-      // Both start paths need a user gesture to satisfy permission
-      // policies. Triggering them together is fine on Chrome/Edge;
-      // Safari may surface a separate prompt for speech recognition.
-      sr.startListening();
-      void mic.start();
-    }
-  }, [mic, sr]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -522,9 +495,10 @@ export default function AIChatPage() {
         selectedDeckId={selectedDeck?.id ?? ""}
         onSelectDeck={setSelectedDeckId}
         starters={starterPrompts}
-        listening={mic.isActive || sr.isListening}
+        listening={sr.listening}
         liveTranscript={liveTranscript}
-        onToggleMic={toggleMic}
+        onToggleMic={sr.toggle}
+        voiceError={sr.error}
         onHoldStart={handleHoldStart}
         onHoldEnd={handleHoldEnd}
         onMakeCard={handleMakeCard}
@@ -581,7 +555,7 @@ export default function AIChatPage() {
                     variant={chat.isStreaming ? "thinking" : "badge"}
                     size={22}
                     mood={mood}
-                    audioLevel={mic.isActive ? mic.level : undefined}
+                    audioLevel={sr.listening ? sr.level : undefined}
                   />
                 </div>
                 <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0A0A0F]">
@@ -799,7 +773,7 @@ export default function AIChatPage() {
                   eyebrow="COMPANION MODE"
                   title="Talk with me about anything"
                   description="I'm here to think out loud about your studies, life, focus, motivation — anything that helps you do the work. No flashcards in sight unless you say so."
-                  audioLevel={mic.isActive ? mic.level : undefined}
+                  audioLevel={sr.listening ? sr.level : undefined}
                   actions={[
                     {
                       label: "Switch back to Study Coach",
@@ -836,7 +810,7 @@ export default function AIChatPage() {
                       variant={chat.isStreaming ? "streaming" : "rest"}
                       size={68}
                       mood={mood}
-                      audioLevel={mic.isActive ? mic.level : undefined}
+                      audioLevel={sr.listening ? sr.level : undefined}
                     />
                   </div>
                   <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-[3px] border-[#0A0A0F]">
@@ -1042,7 +1016,7 @@ export default function AIChatPage() {
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={
-                    mic.isActive ? "Listening — speak or type…" : "Ask Prof. Linnea anything..."
+                    sr.listening ? "Listening — speak or type…" : "Ask Prof. Linnea anything..."
                   }
                   rows={1}
                   className="flex-1 bg-transparent border-none outline-none px-5 py-3.5 text-sm text-[#F0EFFE] placeholder-[#7A7A96] resize-none max-h-[140px] leading-relaxed"
@@ -1058,22 +1032,22 @@ export default function AIChatPage() {
                     The button coordinates BOTH recognizers (volume + speech). */}
                 <button
                   data-chat-tour="mic"
-                  onClick={toggleMic}
+                  onClick={sr.toggle}
                   title={
-                    mic.isActive || sr.isListening
+                    sr.listening
                       ? "Stop listening"
-                      : mic.error || sr.error
-                        ? `Mic/speech unavailable: ${(mic.error || sr.error || "").slice(0, 60)}`
+                      : sr.error
+                        ? `Mic/speech unavailable: ${(sr.error || "").slice(0, 60)}`
                         : "Speak your question"
                   }
-                  aria-pressed={mic.isActive || sr.isListening}
+                  aria-pressed={sr.listening}
                   className={`mx-1 sm:mx-2 my-2 w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all ${
-                    mic.isActive || sr.isListening
+                    sr.listening
                       ? "bg-[#7C3AED] text-white shadow-[0_0_15px_rgba(124,58,237,0.4)]"
                       : "bg-[#1A1A24] border border-[#2A2A3A] text-[#A8A8C0] hover:text-[#F0EFFE] hover:border-[#7C3AED]/40"
                   }`}
                 >
-                  {mic.isActive || sr.isListening ? <MicOff size={14} /> : <Mic size={14} />}
+                  {sr.listening ? <MicOff size={14} /> : <Mic size={14} />}
                 </button>
 
                 {/* Send / Stop button */}

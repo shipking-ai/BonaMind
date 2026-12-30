@@ -1092,6 +1092,20 @@ a.ios-row:active {
   border-radius: 24px;
 }
 
+.ios-composer-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #1c1c1e;
+  color: #fff;
+  font-size: 15px;
+  line-height: 20px;
+}
+
 .ios-composer textarea {
   flex: 1;
   min-width: 0;
