@@ -52,6 +52,10 @@ updates:
       # 5 changes the animation API.
       - dependency-name: "animejs"
         update-types: ["version-update:semver-major"]
+      # Must match the Rust crates in src-tauri/Cargo.lock on major and minor, or
+      # the Windows build refuses to run. Dependabot can't move both together.
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # 0.x releases can break; the maths renderer (react-katex) is built for 0.16.
       - dependency-name: "katex"
         update-types: ["version-update:semver-minor"]
