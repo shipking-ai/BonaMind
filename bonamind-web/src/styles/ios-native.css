@@ -1954,6 +1954,14 @@ a.ios-row:active {
   color: #6b6550;
 }
 
+/* On the page's 32px lines, so they don't run through the words. */
+.ios-notebook-empty .ios-note-small {
+  position: relative;
+  top: 4px;
+  margin: 0 0 16px;
+  line-height: 32px;
+}
+
 .ios-app .ios-note-save {
   display: inline-flex;
   align-items: center;
@@ -2018,6 +2026,11 @@ a.ios-row:active {
   color: #1a1828;
   font-family: "Noteworthy", "Bradley Hand", "Segoe Print", cursive;
   font-size: 18px;
+}
+
+/* Words still being heard, not yet a message. */
+.ios-composer textarea.is-live {
+  opacity: 0.6;
 }
 
 .ios-composer.is-paper textarea::placeholder {

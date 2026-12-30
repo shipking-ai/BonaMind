@@ -23,8 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dictation in the chat**: spoken words now land in the message box, whether you
   tap to stop or the phone stops by itself after a pause. They used to be thrown
   away because they arrive just after listening ends. The phone apps no longer open
-  the microphone twice, and the iPhone chat shows your words as it hears them and
-  says so when the microphone or speech recognition is off
+  the microphone twice, and the iPhone chat shows all your words as it hears them
+  and says so when the microphone or speech recognition is off
+- **The iPhone notebook's opening sentence** sits on the page's lines, which used
+  to run through it
 - **Study cards on lined paper**: the words now sit on the lines, on both sides
   of the card and while a long card scrolls, in the iPhone app and on the
   website. Text centred on the card used to land between the lines or across them
