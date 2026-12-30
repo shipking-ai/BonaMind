@@ -399,11 +399,13 @@ export function IOSSheet({
   open,
   title,
   onClose,
+  closeLabel = "Done",
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  closeLabel?: string;
   children: React.ReactNode;
 }) {
   const titleId = useId();
@@ -447,7 +449,7 @@ export function IOSSheet({
                   style={{ fontWeight: 600 }}
                   onClick={onClose}
                 >
-                  Done
+                  {closeLabel}
                 </button>
               </div>
               <div className="ios-sheet-body">{children}</div>

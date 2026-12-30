@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **App Store preparation for the iPhone app**: Sign in with Apple (hidden until
   the signed build turns it on), Apple's privacy file, a manual workflow that
   signs the app and sends it to TestFlight, and the store page's text and answers
+- **The iPhone app asks before using AI.** The first time, it says what is sent
+  and which companies get it. Nothing is sent until you allow it, and you can
+  turn it off in Settings
 
 ### Fixed
 

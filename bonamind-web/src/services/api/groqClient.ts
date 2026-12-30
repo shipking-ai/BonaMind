@@ -45,6 +45,7 @@
  * Puter is in `puterProvider.ts`; offline is `templateDeckGenerator.ts`.
  */
 
+import { requireAiConsent } from '../../lib/aiConsent';
 import { requireSupabase } from '../database/supabase';
 import { usesLocalAI } from '../../lib/aiProvider';
 import { readClientEnv } from '../../lib/env';
@@ -267,6 +268,7 @@ export async function groqChat(opts: GroqChatOptions): Promise<GroqChatResult> {
   } = opts;
 
   const localAI = isLocalAI();
+  if (!localAI) await requireAiConsent();
   const key = getGroqKey();
   const token = await getSessionToken();
 
@@ -427,6 +429,7 @@ export async function groqTranscribe(
   filename = 'recording.webm',
   model = 'whisper-large-v3',
 ): Promise<string> {
+  await requireAiConsent();
   const sessionToken = await getSessionToken();
 
   if (sessionToken) {
@@ -523,6 +526,7 @@ export async function* groqChatStream(
   } = opts;
 
   const localAI = isLocalAI();
+  if (!localAI) await requireAiConsent();
   const key = getGroqKey();
   const token = await getSessionToken();
 

@@ -27,6 +27,7 @@ import PresentationViewer from '../../components/study/PresentationViewer';
 import { extractStudyAssetText } from '../../services/import/documentImportService';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 import { transcribeAudio } from '../../services/api/groqService';
+import { AiConsentError } from '../../lib/aiConsent';
 import { supabase } from '../../services/database/supabase';
 import { Capacitor } from '../../lib/nativeShim';
 import { useAppPreference } from '../../lib/appPreferences';
@@ -343,7 +344,11 @@ const GeneratorPage: React.FC = () => {
       }
     } catch (error) {
       console.error('Generation error:', error);
-      toast.error('Failed to generate content. Please check your connection and try again.');
+      toast.error(
+        error instanceof AiConsentError
+          ? error.message
+          : 'Failed to generate content. Please check your connection and try again.',
+      );
     } finally {
       setIsGenerating(false);
     }

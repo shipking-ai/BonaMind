@@ -18,6 +18,7 @@
  * the server) AI voices are skipped for a while instead of retried per card.
  */
 import { requireSupabase } from '../database/supabase';
+import { requireAiConsent } from '../../lib/aiConsent';
 import { readClientEnv } from '../../lib/env';
 
 export const AI_VOICE_PREFIX = 'ai:';
@@ -124,6 +125,8 @@ async function fetchClip(text: string, voice: string): Promise<string> {
     cache.set(key, hit);
     return hit;
   }
+  // Cards can be read aloud one after another, so a "no" is not asked again.
+  await requireAiConsent({ askAgain: false });
   const token = await sessionToken();
   if (!token) throw new Error('not signed in');
   const res = await fetch(SPEECH_URL, {
