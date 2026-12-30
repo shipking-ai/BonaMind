@@ -8,9 +8,12 @@ import { mockWorkspace } from './mockWorkspace';
  */
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
+/** Enough for three lines on a phone. */
+const LIVE_WORDS = 'what is a neuron and how does it pass a signal along to the next one when I am trying to remember something new';
+
 async function openChat(page: Page, blocked = false) {
   await mockWorkspace(page.context(), { platform: 'ios' });
-  await page.context().addInitScript((isBlocked) => {
+  await page.context().addInitScript(({ isBlocked, LIVE_WORDS }) => {
     type Listener = (e: Record<string, unknown>) => void;
     const listeners = new Map<string, Listener>();
     let session = '';
@@ -37,7 +40,7 @@ async function openChat(page: Page, blocked = false) {
         if (isBlocked) throw Object.assign(new Error('denied'), { code: 'not-allowed' });
         session = options.session;
         emit('start');
-        setTimeout(() => emit('partial', { text: 'what is a' }), 200);
+        setTimeout(() => emit('partial', { text: LIVE_WORDS }), 200);
       } else if (name === 'stop') {
         setTimeout(() => {
           emit('final', { text: 'what is a neuron' });
@@ -45,7 +48,7 @@ async function openChat(page: Page, blocked = false) {
         }, 1000);
       }
     };
-  }, blocked);
+  }, { isBlocked: blocked, LIVE_WORDS });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Linnea', exact: true }).click({ timeout: 40_000 });
@@ -57,9 +60,13 @@ async function openChat(page: Page, blocked = false) {
   await mic.click();
 }
 
-test('dictated words land in the message box', async ({ page }) => {
+test('dictated words show in full, then land in the message box', async ({ page }, info) => {
   await openChat(page);
-  await expect(page.getByPlaceholder('what is a')).toBeVisible();
+  const box = page.getByPlaceholder(/listening/i);
+  await expect(box).toHaveValue(LIVE_WORDS);
+  // All of it is on screen, not just the first line.
+  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('live.png') });
   await page.getByRole('button', { name: 'Stop dictation' }).click();
   await expect(page.getByPlaceholder(/ask in the margin/i)).toHaveValue('what is a neuron');
   await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();

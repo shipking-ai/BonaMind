@@ -195,12 +195,16 @@ function Composer({
   variant: "glass" | "paper";
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Words still being heard are shown as text, so the box grows to fit them.
+  // A placeholder is cut off after its first line.
+  const live = listening && !input ? liveTranscript : "";
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-  }, [input]);
+    if (live) el.scrollTop = el.scrollHeight;
+  }, [input, live]);
   const send = () => {
     if (!input.trim() || isStreaming) return;
     iosTap();
@@ -216,8 +220,10 @@ function Composer({
       <textarea
         ref={ref}
         rows={1}
-        value={input}
-        placeholder={listening ? liveTranscript || "Listening…" : placeholder}
+        className={live ? "is-live" : undefined}
+        value={live || input}
+        readOnly={Boolean(live)}
+        placeholder={listening ? "Listening…" : placeholder}
         aria-label={placeholder}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => {

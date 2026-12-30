@@ -70,7 +70,9 @@ describe("IOSChatView", () => {
   it("shows the words in the message box as they are heard", async () => {
     render(<IOSChatView {...base} listening liveTranscript="what is a neuron" />);
     fireEvent.click(screen.getByRole("tab", { name: "Notebook" }));
-    expect(await screen.findByPlaceholderText("what is a neuron")).toBeTruthy();
+    expect(await screen.findByDisplayValue("what is a neuron")).toBeTruthy();
+    // The stop button stays: these words are not a finished message yet.
+    expect(screen.getByRole("button", { name: "Stop dictation" })).toBeTruthy();
   });
 
   const base = {
