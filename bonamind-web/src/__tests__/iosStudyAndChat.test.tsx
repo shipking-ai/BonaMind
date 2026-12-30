@@ -61,6 +61,18 @@ describe("IOSStudySession", () => {
 });
 
 describe("IOSChatView", () => {
+  it.each(["Talk", "Notebook", "Cards"])("says why listening didn't work in %s", async (mode) => {
+    render(<IOSChatView {...base} voiceError="Microphone access is off." />);
+    fireEvent.click(screen.getByRole("tab", { name: mode }));
+    expect(await screen.findByText("Microphone access is off.")).toBeTruthy();
+  });
+
+  it("shows the words in the message box as they are heard", async () => {
+    render(<IOSChatView {...base} listening liveTranscript="what is a neuron" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Notebook" }));
+    expect(await screen.findByPlaceholderText("what is a neuron")).toBeTruthy();
+  });
+
   const base = {
     messages: [],
     isStreaming: false,

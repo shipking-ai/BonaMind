@@ -69,6 +69,8 @@ export interface IOSChatViewProps {
   listening: boolean;
   liveTranscript: string;
   onToggleMic: () => void;
+  /** Why listening didn't work, in words for the reader. */
+  voiceError?: string | null;
   onHoldStart: () => void;
   onHoldEnd: () => void;
   speaking: boolean;
@@ -174,6 +176,8 @@ function Composer({
   onAbort,
   isStreaming,
   listening,
+  liveTranscript,
+  voiceError,
   onToggleMic,
   placeholder,
   variant,
@@ -184,6 +188,8 @@ function Composer({
   onAbort: () => void;
   isStreaming: boolean;
   listening: boolean;
+  liveTranscript: string;
+  voiceError?: string | null;
   onToggleMic: () => void;
   placeholder: string;
   variant: "glass" | "paper";
@@ -202,11 +208,16 @@ function Composer({
   };
   return (
     <div className={`ios-composer ${variant === "paper" ? "is-paper" : "ios-glass"}`}>
+      {voiceError && !listening && (
+        <p className="ios-composer-error" role="status">
+          {voiceError}
+        </p>
+      )}
       <textarea
         ref={ref}
         rows={1}
         value={input}
-        placeholder={listening ? "Listening…" : placeholder}
+        placeholder={listening ? liveTranscript || "Listening…" : placeholder}
         aria-label={placeholder}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => {
@@ -323,6 +334,7 @@ function TalkMode({
   isStreaming,
   listening,
   liveTranscript,
+  voiceError,
   voicePlaying,
   onHoldStart,
   onHoldEnd,
@@ -334,6 +346,7 @@ function TalkMode({
   isStreaming: boolean;
   listening: boolean;
   liveTranscript: string;
+  voiceError?: string | null;
   voicePlaying: boolean;
   onHoldStart: () => void;
   onHoldEnd: () => void;
@@ -367,7 +380,9 @@ function TalkMode({
   // listening, else the last sentence or two of Linnea's latest answer.
   const caption = listening
     ? liveTranscript || "I'm listening…"
-    : lastAura
+    : voiceError
+      ? voiceError
+      : lastAura
       ? lastSentences(plainText(lastParagraph(lastAura.content)), 150)
       : "Hold the button and ask me anything about what you're studying.";
   const status = {
@@ -755,6 +770,7 @@ export function IOSChatView(props: IOSChatViewProps) {
     listening,
     liveTranscript,
     onToggleMic,
+    voiceError,
     onHoldStart,
     onHoldEnd,
     speaking,
@@ -863,6 +879,7 @@ export function IOSChatView(props: IOSChatViewProps) {
                 isStreaming={isStreaming}
                 listening={listening}
                 liveTranscript={liveTranscript}
+                voiceError={voiceError}
                 voicePlaying={voicePlaying}
                 onHoldStart={onHoldStart}
                 onHoldEnd={onHoldEnd}
@@ -903,6 +920,8 @@ export function IOSChatView(props: IOSChatViewProps) {
           onAbort={onAbort}
           isStreaming={isStreaming}
           listening={listening}
+          liveTranscript={liveTranscript}
+          voiceError={voiceError}
           onToggleMic={onToggleMic}
           placeholder={mode === "notebook" ? "Ask in the margin…" : "Ask Prof. Linnea…"}
           variant={mode === "notebook" ? "paper" : "glass"}

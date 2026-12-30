@@ -8,6 +8,7 @@ import {
   type SpeechRecognitionEventLike,
   type SpeechRecognitionLike,
 } from '../services/voice/speechEngine';
+import type { NativeRecognition } from '../services/voice/nativeRecognition';
 
 interface SpeechRecognitionOptions {
   continuous?: boolean;
@@ -22,6 +23,8 @@ interface SpeechRecognitionState {
   isSupported: boolean;
   /** Friendly, user-actionable message or the raw browser code. */
   error: string | null;
+  /** Loudness 0..1 while listening, reported by the apps' recogniser only. */
+  level: number;
 }
 
 const useSpeechRecognition = (options: SpeechRecognitionOptions = {}) => {
@@ -32,11 +35,12 @@ const useSpeechRecognition = (options: SpeechRecognitionOptions = {}) => {
     interimTranscript: '',
     isSupported: false,
     error: null,
+    level: 0,
   });
+  // The newest recording, until it ends. An earlier one may still be handing
+  // over its last words, so only the newest may change what is on screen.
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mountedRef = useRef(true);
-  // Accumulator so onresult closures never read stale state.
-  const transcriptRef = useRef('');
 
   const supported = typeof window !== 'undefined' && getSpeechCapabilities().stt;
 
@@ -45,6 +49,7 @@ const useSpeechRecognition = (options: SpeechRecognitionOptions = {}) => {
   }, [supported]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       const active = recognitionRef.current;
@@ -57,76 +62,88 @@ const useSpeechRecognition = (options: SpeechRecognitionOptions = {}) => {
     };
   }, []);
 
-  const startListening = useCallback(() => {
+  /**
+   * Starts a recording; returns false when that isn't possible. `onFinished`
+   * gets everything heard once the recogniser is done, whoever stopped it.
+   */
+  const startListening = useCallback((onFinished?: (text: string) => void): boolean => {
     if (!supported) {
       setState(s => ({ ...s, isSupported: false, error: UNSUPPORTED_STT_ERROR.message }));
-      return;
+      return false;
     }
 
     const recognition = createRecognition({ lang, continuous, interimResults });
     if (!recognition) {
       setState(s => ({ ...s, isSupported: false, error: UNSUPPORTED_STT_ERROR.message }));
-      return;
+      return false;
     }
 
     recognitionRef.current = recognition;
-    transcriptRef.current = '';
-    setState(s => ({ ...s, isListening: true, transcript: '', interimTranscript: '', error: null }));
+    const isNewest = () => mountedRef.current && recognitionRef.current === recognition;
+    let finalText = '';
+    let interimText = '';
+    setState(s => ({ ...s, isListening: true, transcript: '', interimTranscript: '', error: null, level: 0 }));
 
     recognition.onstart = () => {
-      if (mountedRef.current) setState(s => ({ ...s, isListening: true, error: null }));
+      if (isNewest()) setState(s => ({ ...s, isListening: true, error: null }));
     };
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
-      if (!mountedRef.current) return;
-      let finalTranscript = transcriptRef.current;
-      let interim = '';
+      interimText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         if (result.isFinal) {
-          finalTranscript += result[0].transcript;
+          finalText += result[0].transcript;
         } else {
-          interim += result[0].transcript;
+          interimText += result[0].transcript;
         }
       }
-      transcriptRef.current = finalTranscript;
-      setState(prev => ({ ...prev, transcript: finalTranscript, interimTranscript: interim, isListening: true }));
+      const transcript = finalText;
+      const interimTranscript = interimText;
+      if (isNewest()) setState(prev => ({ ...prev, transcript, interimTranscript }));
     };
 
+    if ('onlevel' in recognition) {
+      (recognition as NativeRecognition).onlevel = (level) => {
+        if (isNewest()) setState(prev => ({ ...prev, level }));
+      };
+    }
+
     recognition.onerror = (event: { error: string; message?: string }) => {
-      if (!mountedRef.current) return;
+      if (!isNewest()) return;
       const err: SpeechError = describeSpeechError(event.error);
-      setState(prev => ({ ...prev, error: err.message, isListening: false }));
+      // "aborted" is how leaving the app or being replaced is reported.
+      const error = err.code === 'aborted' ? null : err.message;
+      setState(prev => ({ ...prev, error, isListening: false }));
     };
 
     recognition.onend = () => {
       if (!mountedRef.current) return;
-      recognitionRef.current = null;
-      setState(prev => ({ ...prev, isListening: false, interimTranscript: '' }));
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+        setState(prev => ({ ...prev, isListening: false, interimTranscript: '', level: 0 }));
+      }
+      onFinished?.(finalText || interimText);
     };
 
     try {
       recognition.start();
     } catch {
-      if (mountedRef.current) {
-        setState(prev => ({ ...prev, isListening: false }));
-      }
+      recognitionRef.current = null;
+      setState(prev => ({ ...prev, isListening: false }));
+      return false;
     }
+    return true;
   }, [supported, lang, continuous, interimResults]);
 
   const stopListening = useCallback(() => {
-    const active = recognitionRef.current;
-    recognitionRef.current = null;
-    if (active) {
-      try {
-        active.stop();
-      } catch { /* already stopped */ }
-    }
+    try {
+      recognitionRef.current?.stop();
+    } catch { /* already stopped */ }
     setState(prev => ({ ...prev, isListening: false }));
   }, []);
 
   const resetTranscript = useCallback(() => {
-    transcriptRef.current = '';
     setState(prev => ({ ...prev, transcript: '', interimTranscript: '' }));
   }, []);
 
