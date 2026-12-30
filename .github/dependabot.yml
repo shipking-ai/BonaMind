@@ -11,6 +11,10 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    ignore:
+      # v1 only runs when a Windows release is tagged, so try it on its own release.
+      - dependency-name: "tauri-apps/tauri-action"
+        update-types: ["version-update:semver-major"]
     groups:
       github-actions:
         patterns: ["*"]
@@ -24,6 +28,37 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    # Major versions that need a change of their own. Security updates still
+    # arrive. Remove an entry when you take that version on.
+    ignore:
+      # TypeScript 7 is a new compiler.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # 6 renames the scheduling calls; move web, api, core and mobile together.
+      - dependency-name: "ts-fsrs"
+        update-types: ["version-update:semver-major"]
+      # 15 throws for motion components inside LazyMotion strict, which the app uses.
+      - dependency-name: "framer-motion"
+        update-types: ["version-update:semver-major"]
+      # 9 changes the native projects; try it on a real iPhone and Android phone.
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
+      # 2 changes the service worker that returning visitors already have.
+      - dependency-name: "vite-plugin-pwa"
+        update-types: ["version-update:semver-major"]
+      # 11 changes error reporting; confirm errors still arrive.
+      - dependency-name: "@sentry/react"
+        update-types: ["version-update:semver-major"]
+      # 5 changes the animation API.
+      - dependency-name: "animejs"
+        update-types: ["version-update:semver-major"]
+      # Must match the Rust crates in src-tauri/Cargo.lock on major and minor, or
+      # the Windows build refuses to run. Dependabot can't move both together.
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # 0.x releases can break; the maths renderer (react-katex) is built for 0.16.
+      - dependency-name: "katex"
+        update-types: ["version-update:semver-minor"]
     groups:
       react-and-typescript:
         patterns:
@@ -81,6 +116,10 @@ updates:
     schedule:
       interval: "weekly"
       day: "tuesday"
+    ignore:
+      # Moves together with the web app; see above.
+      - dependency-name: "ts-fsrs"
+        update-types: ["version-update:semver-major"]
     groups:
       stripe-and-supabase:
         patterns:
