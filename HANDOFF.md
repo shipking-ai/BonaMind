@@ -12,7 +12,7 @@ the traps that cost real time.
 
 | | |
 |---|---|
-| Version | 2.3.9 (root, app, Android and Wear agree; Windows reads it from `bonamind-web/package.json`). **Windows 2.3.8 is the latest published release** (`desktop-v2.3.8`, 2026-12-21). 2.3.9 (tag `desktop-v2.3.9`) brings the read-aloud, chat suggestion, quiz and screen-size fixes to the Windows and Android apps. Legacy Supabase keys stay enabled until Android 2.3.8 or later is out and the old keys show no use |
+| Version | 2.4.0 (root, app, Android and Wear agree; Windows reads it from `bonamind-web/package.json`). **Windows 2.3.9 is the latest published release** (`desktop-v2.3.9`, 2026-12-21). 2.4.0 (tag `desktop-v2.4.0` once its PR merges and a real Google sign-in has been tried on Windows) brings Google sign-in, the profile picture fix and chat dictation fix to the Windows and Android apps. Legacy Supabase keys stay enabled until Android 2.3.8 or later is out and the old keys show no use |
 | Play | versionCode 14 (the BonaMind rename, built after #172 and #176), closed testing (Alpha), **rolled out and sent for review 2026-10-16** together with the BonaMind listing |
 | Branch | `main` at `03d102ed` (2026-10-18, through #181: the Windows app's own layout (#180) and its paper-and-ink look; the BonaMind rename finished in #177; #176 the Gradle heap fix). Repo renamed to `shipking-ai/BonaMind` 2026-10-13 |
 | CI | Node **22 + 24** (20 dropped, EOL); required checks are `build-and-test (22.x)` and `(24.x)` |

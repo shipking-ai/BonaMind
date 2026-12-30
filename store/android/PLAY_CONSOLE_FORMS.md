@@ -118,7 +118,7 @@ Drafted answers — flag anything the questionnaire phrases differently:
 | Wear AAB | `android/wear/build/outputs/bundle/release/wear-release.aab` (3.7 MB, same cert SHA256 `C2:58…CB:3E`) |
 | First upload status | **draft** — Play rejects `completed` on a draft app; publish the first release by hand, then flip the workflow input |
 | Track order | internal → closed (alpha, 12 testers × 14 days for post-2023 personal accounts) → production staged 10/50/100% |
-| Release notes | `changelogs/en-US.txt` (314/500 chars) |
+| Release notes | `changelogs/en-US.txt` (500 chars at most) |
 | **versionCode** | **must be ≥ 8.** CI run #7 (2026-09-09) succeeded and uploaded versionCode 7 as a draft — Play burned it. The locally-built AAB from 2026-09-11 was built with `ANDROID_VERSION_CODE=8`. CI runs keep using `github.run_number`, which is already ≥ 8 — fine. Never upload anything lower than 8. |
 
 ## Wear OS note
