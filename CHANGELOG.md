@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The subscribe page no longer flashes after signing in.** People with a plan
+  saw it for a moment before their dashboard, because the app used "no plan"
+  from before they signed in until the server answered
+
 ## [2.4.0] - 2026-12-29
 
 ### Added
