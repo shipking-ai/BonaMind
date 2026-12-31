@@ -56,6 +56,9 @@ updates:
       # the Windows build refuses to run. Dependabot can't move both together.
       - dependency-name: "@tauri-apps/*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # These need postal-mime 3. Take the first release that uses 4.0.8 or newer.
+      - dependency-name: "@heyputer/puter.js"
+        versions: ["2.6.4", "2.6.5"]
       # 0.x releases can break; the maths renderer (react-katex) is built for 0.16.
       - dependency-name: "katex"
         update-types: ["version-update:semver-minor"]
