@@ -18,7 +18,14 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "tar": "7.5.22"
+    "tar": "8.2.3",
+    "@vercel/node": {
+      "undici": "^6.29.2",
+      "path-to-regexp": "^6.3.0"
+    },
+    "@vercel/static-config": {
+      "ajv": "^8.21.0"
+    }
   },
   "scripts": {
     "test": "vitest run"
