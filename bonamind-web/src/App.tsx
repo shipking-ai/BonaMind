@@ -296,6 +296,8 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
   const [subscriptionStatus, setSubscriptionStatus] = useState<
     "active" | "trialing" | "canceled" | "past_due" | "none" | "loading"
   >("loading");
+  // Whose plan `subscriptionStatus` describes.
+  const planOwnerRef = useRef<string | null>(null);
   const [showAmbientPlayer, setShowAmbientPlayer] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -363,6 +365,7 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
     setDecks([]);
     setCards([]);
     setActiveDeckId(null);
+    planOwnerRef.current = null;
     setSubscriptionStatus("none");
     clearAiConsent();
     analyticsService.reset().catch(() => {});
@@ -494,6 +497,7 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
           setDecks([]);
           setCards([]);
           setActiveDeckId(null);
+          planOwnerRef.current = null;
           setSubscriptionStatus("none");
           analyticsService.reset().catch(() => {});
           setAuthChecked(true);
@@ -506,6 +510,14 @@ const AppContent = ({ onUserRoleChange }: { onUserRoleChange: (role: UserRole) =
         // ProtectedRoute bounces the user straight back to /auth (the
         // "sign in twice before it works" bug). The DB role upgrade below is
         // applied in place afterwards and does not block the guard.
+        // The status still describes whoever was here before (or nobody, which
+        // is "none"), and ProtectedRoute would send a paying customer to
+        // /subscribe on it. Only for a new person: Supabase also says
+        // SIGNED_IN each time the window regains focus.
+        if (planOwnerRef.current !== session.user.id) {
+          planOwnerRef.current = session.user.id;
+          setSubscriptionStatus("loading");
+        }
         setUser(profile);
         setAuthChecked(true);
         try {
